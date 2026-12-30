@@ -85,7 +85,7 @@ The refined candidate's private-byte and working-set ranges include noisy runs a
 
 These findings are the starting point for the Lite memory ceiling. They do not establish that the current binaries satisfy that ceiling on other Windows versions or hardware.
 
-## Final dual-edition candidate and matched Lite comparison
+## Final dual-edition candidate and initial five-trial Lite comparison
 
 The final local candidate set was built on the same Windows 11 x64 host from
 the current source using Clang 23.0.0git, LLD 23.0.0, and Windows SDK
@@ -165,3 +165,71 @@ fields, imports, sections, sizes, and hashes.
 | KeepScreenOn-Lite-x64.exe | 5,632 B | `54D985D1EB3E0CADA3C9ED337C2976EB7FBC595E094467079A5C0924FFB5A060` | PE32+, AMD64, GUI, OS/subsystem 5.2, 8 KiB stack |
 | KeepScreenOn-Full-x86.exe | 20,480 B | `B2CFA8516B5482DE8D4CD55412E05225EA2EEA5F7D0656B8F68A4C852B9D3D30` | PE32, i386, GUI, OS/subsystem 4.0, 64 KiB stack |
 | KeepScreenOn-Full-x64.exe | 23,040 B | `4DB302CA4E10ECFA25EB82FF97FFC4A507D63AA82C9EB017ADFBC0EE1F532DB1` | PE32+, AMD64, GUI, OS/subsystem 5.2, 64 KiB stack |
+
+## Expanded ten-trial matched Lite comparison
+
+The five-trial report above is retained as an earlier snapshot. A larger
+interleaved run measured ten trials of Original, trimmed Lite, and untrimmed
+Lite for each architecture using the same state sequence and sample method.
+The current release Lite hashes are unchanged from the prior five-trial run.
+Raw samples and per-trial comparisons are in
+`build/memory-final4/lite-measurements.json`.
+
+Entries below show the median of ten trial-level medians and the observed
+minimum–maximum range. CPU was sampled for one second and normalized by
+logical processor count. Thread and object values are process observations
+from the same host.
+
+### x86
+
+| Metric | Original idle | Lite idle | Original active | Lite active |
+|---|---:|---:|---:|---:|
+| Private bytes | 1,568,768 [1,482,752–1,581,056] B | 1,562,624 [1,482,752–1,568,768] B | 1,568,768 [1,482,752–1,581,056] B | 1,562,624 [1,482,752–1,568,768] B |
+| Working set | 2,603,008 [2,596,864–2,609,152] B | 2,592,768 [2,588,672–2,678,784] B | 2,631,680 [2,625,536–2,637,824] B | 2,621,440 [2,617,344–2,707,456] B |
+| Peak private | 1,568,768 [1,482,752–1,581,056] B | 1,562,624 [1,482,752–1,568,768] B | 1,568,768 [1,482,752–1,581,056] B | 1,562,624 [1,482,752–1,568,768] B |
+| Peak working set | 8,382,464 [8,347,648–8,413,184] B | 8,400,896 [8,372,224–8,425,472] B | 8,382,464 [8,347,648–8,413,184] B | 8,400,896 [8,372,224–8,425,472] B |
+| CPU percent | 0 [0–0] | 0 [0–0] | 0 [0–0] | 0 [0–0] |
+| Threads | 4 [3–4] | 4 [3–4] | 4 [3–4] | 4 [3–4] |
+| Handles | 102 [102–102] | 102 [102–102] | 102 [102–102] | 102 [102–102] |
+| GDI objects | 6 [6–6] | 6 [6–6] | 6 [6–6] | 6 [6–6] |
+| USER objects | 4 [4–4] | 3 [3–3] | 4 [4–4] | 3 [3–3] |
+
+### x64
+
+| Metric | Original idle | Lite idle | Original active | Lite active |
+|---|---:|---:|---:|---:|
+| Private bytes | 1,302,528 [1,286,144–1,327,104] B | 1,314,816 [1,286,144–1,318,912] B | 1,302,528 [1,286,144–1,327,104] B | 1,314,816 [1,286,144–1,318,912] B |
+| Working set | 2,422,784 [2,408,448–2,437,120] B | 2,412,544 [2,408,448–2,428,928] B | 2,447,360 [2,433,024–2,461,696] B | 2,433,024 [2,428,928–2,449,408] B |
+| Peak private | 1,302,528 [1,286,144–1,327,104] B | 1,314,816 [1,286,144–1,318,912] B | 1,302,528 [1,286,144–1,327,104] B | 1,314,816 [1,286,144–1,318,912] B |
+| Peak working set | 7,557,120 [7,536,640–7,585,792] B | 7,544,832 [7,532,544–7,557,120] B | 7,557,120 [7,536,640–7,585,792] B | 7,544,832 [7,532,544–7,557,120] B |
+| CPU percent | 0 [0–0] | 0 [0–0] | 0 [0–0] | 0 [0–0] |
+| Threads | 3 [3–4] | 4 [3–4] | 3 [3–4] | 4 [3–4] |
+| Handles | 85 [85–85] | 85 [85–85] | 85 [85–85] | 85 [85–85] |
+| GDI objects | 6 [6–6] | 6 [6–6] | 6 [6–6] | 6 [6–6] |
+| USER objects | 4 [4–4] | 3 [3–3] | 4 [4–4] | 3 [3–3] |
+
+### Trim trade-off and remaining ceiling result
+
+| Architecture / state | Trimmed Lite working set | Untrimmed Lite working set |
+|---|---:|---:|
+| x86 idle | 2,592,768 [2,588,672–2,678,784] B | 8,743,936 [8,675,328–8,753,152] B |
+| x86 active | 2,621,440 [2,617,344–2,707,456] B | 8,753,152 [8,683,520–8,761,344] B |
+| x64 idle | 2,412,544 [2,408,448–2,428,928] B | 7,962,624 [7,946,240–7,987,200] B |
+| x64 active | 2,433,024 [2,428,928–2,449,408] B | 7,970,816 [7,954,432–7,995,392] B |
+
+The one-time trim lowers the observed working-set median by about 5.9 MiB on
+x86 and 5.3 MiB on x64. Private-byte ranges overlap; the trim is not a
+committed-memory optimization. The application creates no worker thread. Both
+Original and Lite thread counts ranged from 3 to 4 in each architecture; the
+ten-trial x64 median was 3 for Original and 4 for Lite.
+
+The strict ceiling remains unverified. Private-byte maxima were within the
+Original maximum on both architectures. The x86 Lite working-set maximum was
+69,632 bytes above the Original maximum, and its peak-working-set maximum was
+12,288 bytes above. The working-set excess came from trial 8: Lite's x86
+private bytes were 36 KiB below Original while its working set was 76 KiB
+higher, so this was resident-set variation rather than a private-byte rise.
+The x64 private-byte median was 12 KiB higher for Lite, but its maximum stayed
+8 KiB below Original's maximum. These outliers remain in the report; further
+controlled runs or a stable environment are needed before claiming the hard
+ceiling passes.

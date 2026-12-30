@@ -29,10 +29,10 @@ legacy/power behavior gates remain open.
   system-only and AC-aware requests, PID/name process waits, the one-minute
   timeout, all four GUI launches/toggles/resizes/minimize/restore/close flows,
   optional tray enable/disable, and multiple-instance/reopen checks.
-- The five-trial Lite comparison and exact hashes are recorded in
-  [BASELINE.md](BASELINE.md); the hard private-memory ceiling is still
-  unverified because a few maximum private counters exceed the original
-  observed maximum by 4–8 KiB.
+- The ten-trial Lite comparison and exact hashes are recorded in
+  [BASELINE.md](BASELINE.md). Private-byte maxima stayed within the original
+  maximum, but x86 working-set and peak-working-set maxima exceeded the
+  observed Original range. The strict Lite memory ceiling remains unverified.
 - Four portable executable ZIPs and a source ZIP from the candidate commit are
   available as local artifacts under `build/packages/`; checksums are in
   `SHA256SUMS.txt`.

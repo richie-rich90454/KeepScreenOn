@@ -22,11 +22,11 @@ open.
 | L2 | Keep the limited legacy screen-saver fallback and explain its limits | `SystemParametersInfoA` active-setting save/disable/restore | Source and docs; legacy runtime path not exercised | IMPLEMENTED |
 | L3 | Restore the saved fallback setting on ordinary shutdown and report failure | Checked restore; GUI close retries; CLI retry loop | Source review and modern-host shutdown tests; legacy SPI path untested | IMPLEMENTED |
 | L4 | Avoid Lite worker threads, polling, timers, settings, or external runtime dependencies | Compile-time Lite path | Source/PE review; observed process-resource counts in `BASELINE.md` | VERIFIED |
-| L5 | Compare original and final Lite with an equivalent repeated method | Original executable hash checked by measurement script; five interleaved runs | `BASELINE.md`; `build/memory-final3/lite-measurements.json` | VERIFIED |
-| L6 | Measure private, working, peak, CPU, thread, handle, GDI, and USER counters | `tests/Measure-Lite.ps1` | Five trial medians and min/max for original, Lite, and untrimmed Lite in `BASELINE.md` | VERIFIED |
-| L7 | Preserve ranges and investigate outliers without cherry-picking | Raw JSON plus paired trial comparison | x64 private-counter outliers and x86 peak-private excess recorded in `BASELINE.md` | VERIFIED |
-| L8 | Evaluate the one-time working-set trim and its committed-memory trade-off | Interleaved trimmed and untrimmed Lite variants | About 6.0 MiB x86 / 5.5 MiB x64 lower steady working set; private ranges overlap | VERIFIED |
-| L9 | Demonstrate that every Lite memory metric stays at or below the original ceiling | Final trimmed Lite candidate | Private-counter maxima exceed the original observed maximum by 4–8 KiB | IN PROGRESS |
+| L5 | Compare original and final Lite with an equivalent repeated method | Original executable hash checked by measurement script; ten interleaved runs | `BASELINE.md`; `build/memory-final4/lite-measurements.json` | VERIFIED |
+| L6 | Measure private, working, peak, CPU, thread, handle, GDI, and USER counters | `tests/Measure-Lite.ps1` | Ten trial medians and min–max ranges for original, Lite, and untrimmed Lite in `BASELINE.md` | VERIFIED |
+| L7 | Preserve ranges and investigate outliers without cherry-picking | Raw JSON plus paired trial comparison | x86 trial 8 working-set outlier and x86 peak-working-set maximum excess retained; private maxima remain within original range | VERIFIED |
+| L8 | Evaluate the one-time working-set trim and its committed-memory trade-off | Interleaved trimmed and untrimmed Lite variants | About 5.9 MiB x86 / 5.3 MiB x64 lower working-set medians; private ranges overlap | VERIFIED |
+| L9 | Demonstrate that every Lite memory metric stays at or below the original ceiling | Final trimmed Lite candidate | x86 working-set maximum is 69,632 B higher and peak-working-set maximum is 12,288 B higher; x64 private median is 12 KiB higher though its max stays within baseline | IN PROGRESS |
 | F1 | Support display and system awake requests | `ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED | ES_CONTINUOUS` | Full GUI/CLI activation and status smoke tests; physical timeout not observed | IMPLEMENTED |
 | F2 | Support system-awake mode while allowing display sleep | `ES_SYSTEM_REQUIRED | ES_CONTINUOUS` | CLI and GUI mode path passed; monitor sleep behavior not observed | IMPLEMENTED |
 | F3 | Support indefinite operation and explicit cancellation | Full GUI and named-owner CLI | Activation/status/cancel smoke checks | VERIFIED |
@@ -112,7 +112,7 @@ open.
 | D1 | Delegate independent research/reviews while retaining one integration owner | Read-only compatibility, API, distribution, and review agents | Findings returned; C integration remained centralized | VERIFIED |
 | D2 | Perform adversarial milestone review and correct valid findings | Independent source and documentation reviews | Restore retry is deterministically exercised; stale memory/GDI wording, templates, Lite resource-tool lookup, test-hook release safety, and G5 traceability findings were corrected; final source/docs reviews returned no actionable issue | VERIFIED |
 | G1 | Pass architecture gate | A1–A8 | Shared C source, native GUI, compile-time exclusion, no CRT | VERIFIED |
-| G2 | Pass Lite gate including strict memory ceiling | L1–L9 | Functionality/trim measured; private-counter ceiling still exceeds baseline in a few maxima | IN PROGRESS |
+| G2 | Pass Lite gate including strict memory ceiling | L1–L9 | Functionality/trim measured; x86 working-set and peak-working-set maxima still exceed the Original range | IN PROGRESS |
 | G3 | Pass Full gate including real power and tray behavior | F1–F17, T2/T3/T6 | CLI/timer/process paths pass; real sleep/power and all tray actions not verified | IN PROGRESS |
 | G4 | Pass compatibility gate including legacy runtime | C1–C22 | PE targets inspected; legacy runtime and physical power tests unavailable | IN PROGRESS |
 | G5 | Pass verification gate with no open critical defects | T1–T9 | Local automated tests and deterministic restore retry injection pass; real OS power/restore/shutdown and legacy-runtime behavior remain open | IN PROGRESS |

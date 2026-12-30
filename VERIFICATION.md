@@ -67,11 +67,13 @@ runtime testing.
 
 ## Memory and packages
 
-The five-trial Original/Lite/Lite-untrimmed comparison is described in
+The ten-trial Original/Lite/Lite-untrimmed comparison is described in
 [BASELINE.md](BASELINE.md); raw data is in
-`build/memory-final3/lite-measurements.json`. The Lite memory ceiling remains
-unverified because a few maximum private counters exceed the original observed
-range by 4–8 KiB.
+`build/memory-final4/lite-measurements.json`. Lite private-byte maxima stayed
+within the Original maximum, but x86 Lite working-set maximum was 69,632 B
+above the Original range and its peak-working-set maximum was 12,288 B above.
+One x86 working-set outlier was retained; the hard memory ceiling remains
+unverified.
 
 `tests/Package.ps1` created four versioned portable ZIP files, extracted each
 one, and confirmed that the executable hash survived the round trip. The

@@ -129,31 +129,33 @@ Both editions are CRT-free. Their current static imports are KERNEL32.dll and US
 ## Performance and measurement
 
 `BASELINE.md` records the original implementation and the latest equivalent
-five-trial comparison for current Lite, original, and untrimmed Lite builds.
+ten-trial comparison for current Lite, original, and untrimmed Lite builds.
 The report includes private bytes, working set, peak counters, CPU,
 thread/handle counts, and GDI/USER objects. It retains outliers and marks the
 strict memory ceiling as unverified wherever the current range exceeds the
 original observed range. The generated trial data is in
-`build/memory-final3/lite-measurements.json`.
+`build/memory-final4/lite-measurements.json`.
 
-Lite keeps the one-time working-set trim. In the current five-trial comparison
-it substantially lowers resident working set against the untrimmed build while
-private bytes remain similar. It does not reduce committed/private bytes and
+Lite keeps the one-time working-set trim. In the current ten-trial comparison
+it lowers the median working set by about 5.9 MiB on x86 and 5.3 MiB on x64
+against the untrimmed build while private-byte ranges overlap. It does not reduce committed/private bytes and
 can cause page faults when those pages are used again. The report measures the
 trade-off rather than describing the trim as a committed-memory optimization.
 
 | Lite build | Original idle private median | Current idle private median | Original idle working-set median | Current idle working-set median |
 |---|---:|---:|---:|---:|
-| x86 | 1,470,464 B | 1,466,368 B | 2,596,864 B | 2,592,768 B |
-| x64 | 1,269,760 B | 1,269,760 B | 2,437,120 B | 2,428,928 B |
+| x86 | 1,568,768 B | 1,562,624 B | 2,603,008 B | 2,592,768 B |
+| x64 | 1,302,528 B | 1,314,816 B | 2,422,784 B | 2,412,544 B |
 
-The current idle peak-working-set medians were 8,364,032 B (x86) and
-7,548,928 B (x64), versus 8,368,128 B and 7,569,408 B for the original.
-However, the current maximum trial medians for private bytes exceeded the
-original x64 maximum by 8 KiB; peak-private exceeded it by 4 KiB (x86) and
-8 KiB (x64). The hard memory ceiling therefore remains unverified. CPU was
-0% at one-second sampling resolution in these trials; current handles and GDI
-counts matched the original, and USER objects were one lower.
+The current idle peak-working-set medians were 8,400,896 B (x86) and
+7,544,832 B (x64), versus 8,382,464 B and 7,557,120 B for the original.
+Private-byte maxima stayed within the original maximum on both architectures.
+The x86 Lite maximum working set was 69,632 B above the original range, and
+its maximum peak working set was 12,288 B above. Trial 8 contains a resident
+working-set outlier even though Lite private bytes were lower than Original.
+The strict memory ceiling therefore remains unverified. CPU was 0% at
+one-second sampling resolution; handle and GDI counts matched, USER objects
+were one lower, and both versions' thread counts ranged from 3 to 4.
 
 ## Privacy and security
 
