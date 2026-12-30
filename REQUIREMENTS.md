@@ -21,12 +21,12 @@ open.
 | L1 | Preserve Lite's immediate On/Off workflow | Shared request core and minimal window | All four GUI toggles passed on Windows 11 | VERIFIED |
 | L2 | Keep the limited legacy screen-saver fallback and explain its limits | `SystemParametersInfoA` active-setting save/disable/restore | Source and docs; legacy runtime path not exercised | IMPLEMENTED |
 | L3 | Restore the saved fallback setting on ordinary shutdown and report failure | Checked restore; GUI close retries; CLI retry loop | Source review and modern-host shutdown tests; legacy SPI path untested | IMPLEMENTED |
-| L4 | Avoid Lite worker threads, polling, timers, settings, or external runtime dependencies | Compile-time Lite path | Source/PE review; observed process-resource counts in `BASELINE.md` | VERIFIED |
-| L5 | Compare original and final Lite with an equivalent repeated method | Original executable hash checked by measurement script; ten interleaved runs | `BASELINE.md`; `build/memory-final4/lite-measurements.json` | VERIFIED |
+| L4 | Avoid Lite worker threads, polling, timers, settings, or external runtime dependencies | Compile-time Lite path; message-driven cross-instance sync | Source/PE review; shared-state smoke tests; observed process-resource counts in `BASELINE.md` | VERIFIED |
+| L5 | Compare original and final Lite with an equivalent repeated method | Original executable hash checked by measurement script; ten interleaved runs | `BASELINE.md`; `build/memory-final5/lite-measurements.json` | VERIFIED |
 | L6 | Measure private, working, peak, CPU, thread, handle, GDI, and USER counters | `tests/Measure-Lite.ps1` | Ten trial medians and min–max ranges for original, Lite, and untrimmed Lite in `BASELINE.md` | VERIFIED |
-| L7 | Preserve ranges and investigate outliers without cherry-picking | Raw JSON plus paired trial comparison | x86 trial 8 working-set outlier and x86 peak-working-set maximum excess retained; private maxima remain within original range | VERIFIED |
-| L8 | Evaluate the one-time working-set trim and its committed-memory trade-off | Interleaved trimmed and untrimmed Lite variants | About 5.9 MiB x86 / 5.3 MiB x64 lower working-set medians; private ranges overlap | VERIFIED |
-| L9 | Demonstrate that every Lite memory metric stays at or below the original ceiling | Final trimmed Lite candidate | x86 working-set maximum is 69,632 B higher and peak-working-set maximum is 12,288 B higher; x64 private median is 12 KiB higher though its max stays within baseline | IN PROGRESS |
+| L7 | Preserve ranges and investigate outliers without cherry-picking | Raw JSON plus paired trial comparison | Latest x86 peak-working-set maximum is 36,864 B above Original and x64 active working-set maximum is 16,384 B above; private maxima remain within range | VERIFIED |
+| L8 | Evaluate the one-time working-set trim and its committed-memory trade-off | Interleaved trimmed and untrimmed Lite variants | About 5.8 MiB x86 / 5.2 MiB x64 lower working-set medians; private ranges overlap | VERIFIED |
+| L9 | Demonstrate that every Lite memory metric stays at or below the original ceiling | Final trimmed Lite candidate | x86 peak-working-set maximum is 36,864 B higher; x64 active working-set maximum is 16,384 B higher | IN PROGRESS |
 | F1 | Support display and system awake requests | `ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED | ES_CONTINUOUS` | Full GUI/CLI activation and status smoke tests; physical timeout not observed | IMPLEMENTED |
 | F2 | Support system-awake mode while allowing display sleep | `ES_SYSTEM_REQUIRED | ES_CONTINUOUS` | CLI and GUI mode path passed; monitor sleep behavior not observed | IMPLEMENTED |
 | F3 | Support indefinite operation and explicit cancellation | Full GUI and named-owner CLI | Activation/status/cancel smoke checks | VERIFIED |
@@ -66,18 +66,18 @@ open.
 | C20 | Verify Windows 10 runtime compatibility | Actual Windows 10 run | No suitable runtime environment | BLOCKED BY EXTERNAL CONSTRAINT |
 | C21 | Verify Windows 11 GUI/CLI application behavior | Real x86/x64 executable smoke suite | `build/release/test-output/smoke-report.json` | VERIFIED |
 | C22 | Verify real display/system sleep and physical AC transition effects | Suitable Windows hardware with controlled timeout/power transition | Current host smoke tests check API/state paths only | BLOCKED BY EXTERNAL CONSTRAINT |
-| V1 | Keep Lite minimal and native | One action, one status label, no custom icon load | Real Lite screenshots and GUI smoke test | VERIFIED |
+| V1 | Keep Lite minimal and native | One action, centered status, author credit, no custom icon load | Real Lite screenshots and GUI smoke test | VERIFIED |
 | V2 | Expose Full settings without hiding the immediate action | Native mode/duration/process/AC/tray controls below main action | Full screenshots and smoke test | VERIFIED |
 | V3 | Preserve OS-native legacy appearance without custom rendering | Native controls and ANSI APIs | Source inspection; old OS rendering not tested | IMPLEMENTED |
 | V4 | Provide restrained app/social assets without runtime asset dependencies | Full icon resource, local screenshots/GIF/social preview | `assets/`; PE resources and screenshot capture | VERIFIED |
-| B1 | Build `KeepScreenOn-Lite-x86.exe` | `build.ps1` Lite x86 target | 4,608-byte local binary and SHA in `BASELINE.md` | VERIFIED |
-| B2 | Build `KeepScreenOn-Lite-x64.exe` | `build.ps1` Lite x64 target | 5,632-byte local binary and SHA in `BASELINE.md` | VERIFIED |
-| B3 | Build `KeepScreenOn-Full-x86.exe` | `build.ps1` Full x86 target | 20,480-byte local binary and SHA in `BASELINE.md` | VERIFIED |
-| B4 | Build `KeepScreenOn-Full-x64.exe` | `build.ps1` Full x64 target | 23,040-byte local binary and SHA in `BASELINE.md` | VERIFIED |
+| B1 | Build `KeepScreenOn-Lite-x86.exe` | `build.ps1` Lite x86 target | 5,632-byte local binary and SHA in `BASELINE.md` | VERIFIED |
+| B2 | Build `KeepScreenOn-Lite-x64.exe` | `build.ps1` Lite x64 target | 6,656-byte local binary and SHA in `BASELINE.md` | VERIFIED |
+| B3 | Build `KeepScreenOn-Full-x86.exe` | `build.ps1` Full x86 target | 20,992-byte local binary and SHA in `BASELINE.md` | VERIFIED |
+| B4 | Build `KeepScreenOn-Full-x64.exe` | `build.ps1` Full x64 target | 23,552-byte local binary and SHA in `BASELINE.md` | VERIFIED |
 | B5 | Validate PE architecture, imports, runtime, entry point, resources, sizes, hashes | `tests/Verify-Binaries.ps1` | All four binaries passed twice; reproducible hashes match | VERIFIED |
 | B6 | Preserve CRT-free operation | `/nodefaultlib`, custom compiler helpers only where needed | PE imports contain no CRT/CLR; all four verified | VERIFIED |
 | B7 | Keep Lite-only builds independent of the resource compiler | `build.ps1` resolves `llvm-rc` only for Full or All builds | Lite x86 built and passed PE validation with `llvm-rc` absent from `PATH` | VERIFIED |
-| T1 | Test launch/window/toggle/resize/minimize/restore/close/reopen/multiple instances | `tests/Smoke.ps1` | All four editions/architectures and multiple GUI instances passed | VERIFIED |
+| T1 | Test launch/window/toggle/resize/minimize/restore/close/reopen/multiple instances | `tests/Smoke.ps1` | All four targets; Lite/Lite, Full/Full, and mixed Lite/Full state broadcast, forwarded toggle, and late-join sync passed | VERIFIED |
 | T2 | Test actual display sleep, system sleep, explicit sleep, and shutdown restoration | Suitable Windows hardware and real power transitions | No physical power or shutdown restoration test is available here | IN PROGRESS |
 | T3 | Test physical AC-source transitions | Battery-capable hardware or suitable VM | Host current-source activation passed; transition not tested | BLOCKED BY EXTERNAL CONSTRAINT |
 | T4 | Test Full presets, custom duration, expiration, CLI args, exit codes | Smoke suite and source checks | Custom 7-minute field and 1-minute CLI expiration; validation paths passed | VERIFIED |
@@ -112,7 +112,7 @@ open.
 | D1 | Delegate independent research/reviews while retaining one integration owner | Read-only compatibility, API, distribution, and review agents | Findings returned; C integration remained centralized | VERIFIED |
 | D2 | Perform adversarial milestone review and correct valid findings | Independent source and documentation reviews | Restore retry is deterministically exercised; stale memory/GDI wording, templates, Lite resource-tool lookup, test-hook release safety, and G5 traceability findings were corrected; final source/docs reviews returned no actionable issue | VERIFIED |
 | G1 | Pass architecture gate | A1–A8 | Shared C source, native GUI, compile-time exclusion, no CRT | VERIFIED |
-| G2 | Pass Lite gate including strict memory ceiling | L1–L9 | Functionality/trim measured; x86 working-set and peak-working-set maxima still exceed the Original range | IN PROGRESS |
+| G2 | Pass Lite gate including strict memory ceiling | L1–L9 | Functionality/trim measured; x86 peak-working-set and x64 active working-set maxima still exceed the Original range | IN PROGRESS |
 | G3 | Pass Full gate including real power and tray behavior | F1–F17, T2/T3/T6 | CLI/timer/process paths pass; real sleep/power and all tray actions not verified | IN PROGRESS |
 | G4 | Pass compatibility gate including legacy runtime | C1–C22 | PE targets inspected; legacy runtime and physical power tests unavailable | IN PROGRESS |
 | G5 | Pass verification gate with no open critical defects | T1–T9 | Local automated tests and deterministic restore retry injection pass; real OS power/restore/shutdown and legacy-runtime behavior remain open | IN PROGRESS |

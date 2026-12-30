@@ -153,7 +153,7 @@ trials; those observations are retained, not discarded. The remaining small
 private-counter differences need further investigation before marking the
 memory requirement verified.
 
-## Final local binary provenance
+## Pre-sync local binary provenance (superseded)
 
 These files remain local build candidates in `build/release/`; they are not a
 published release. `build/release/pe-validation.json` records the checked PE
@@ -233,3 +233,61 @@ The x64 private-byte median was 12 KiB higher for Lite, but its maximum stayed
 8 KiB below Original's maximum. These outliers remain in the report; further
 controlled runs or a stable environment are needed before claiming the hard
 ceiling passes.
+
+## Shared-GUI candidate measurement and binary sizes
+
+After centering the Lite status and credit, adding message-driven shared GUI
+state, and switching to Clang `-Oz`, `tests/Measure-Lite.ps1` ran another ten
+interleaved trials of Original, current Lite, and current Lite without the
+working-set trim. Raw results are in
+`build/memory-final5/lite-measurements.json`. The method and host match the
+prior comparisons. CPU was sampled for one second and normalized by logical
+processor count.
+
+### x86 Lite
+
+| Metric | Original idle | Lite idle | Original active | Lite active |
+|---|---:|---:|---:|---:|
+| Private bytes | 1,568,768 [1,466,368–1,576,960] B | 1,560,576 [1,495,040–1,572,864] B | 1,568,768 [1,466,368–1,576,960] B | 1,560,576 [1,495,040–1,572,864] B |
+| Working set | 2,603,008 [2,596,864–2,699,264] B | 2,598,912 [2,588,672–2,605,056] B | 2,631,680 [2,625,536–2,727,936] B | 2,648,064 [2,637,824–2,654,208] B |
+| Peak private | 1,568,768 [1,495,040–1,576,960] B | 1,560,576 [1,495,040–1,572,864] B | 1,568,768 [1,495,040–1,576,960] B | 1,560,576 [1,495,040–1,572,864] B |
+| Peak working set | 8,400,896 [8,364,032–8,413,184] B | 8,425,472 [8,392,704–8,450,048] B | 8,400,896 [8,364,032–8,413,184] B | 8,425,472 [8,392,704–8,450,048] B |
+| CPU percent | 0 [0–0] | 0 [0–0] | 0 [0–0] | 0 [0–0] |
+
+### x64 Lite
+
+| Metric | Original idle | Lite idle | Original active | Lite active |
+|---|---:|---:|---:|---:|
+| Private bytes | 1,323,008 [1,265,664–1,335,296] B | 1,316,864 [1,286,144–1,323,008] B | 1,323,008 [1,265,664–1,335,296] B | 1,316,864 [1,286,144–1,323,008] B |
+| Working set | 2,437,120 [2,428,928–2,445,312] B | 2,428,928 [2,424,832–2,433,024] B | 2,461,696 [2,453,504–2,469,888] B | 2,478,080 [2,473,984–2,486,272] B |
+| Peak private | 1,323,008 [1,294,336–1,335,296] B | 1,316,864 [1,286,144–1,323,008] B | 1,323,008 [1,294,336–1,335,296] B | 1,316,864 [1,286,144–1,323,008] B |
+| Peak working set | 7,589,888 [7,565,312–7,602,176] B | 7,579,648 [7,565,312–7,602,176] B | 7,589,888 [7,565,312–7,602,176] B | 7,579,648 [7,565,312–7,602,176] B |
+| CPU percent | 0 [0–0] | 0 [0–0] | 0 [0–0] | 0 [0–0] |
+
+The current private-byte maxima stayed within Original on both architectures.
+The x86 Lite peak-working-set maximum was 36,864 B above Original. The x64
+active working-set maximum was 16,384 B above Original; the x86 ordinary
+working-set maximum stayed within Original's range, which includes a high
+Original trial. These remaining range differences keep the strict memory
+ceiling unverified. Current Lite had 0% sampled CPU in idle and active states,
+three to four threads, and one extra handle while active for the shared GUI
+mutex. Idle handle counts matched Original. GDI and USER counts matched the
+ten-trial Original observations.
+
+The one-time trim lowered current Lite working-set medians against the
+untrimmed build by about 5.8 MiB on x86 and 5.2 MiB on x64 in idle and active
+states. Private-byte ranges overlapped. The trim reduces resident working set;
+it does not reduce committed/private bytes. The message-driven synchronization
+adds no worker thread or polling timer.
+
+The final four-target build is reproducible with Clang `-Oz`. It is 512 B
+smaller per Full architecture than the otherwise equivalent `/O1` build. The
+Lite sizes are 5,632 B for x86 and 6,656 B for x64 with the working-set trim
+enabled. Current artifact hashes are:
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| KeepScreenOn-Lite-x86.exe | 5,632 B | `0B01CAEE7355E1E75A65DC58A76772E87B49E965BC6BA184F551A953335C545B` |
+| KeepScreenOn-Lite-x64.exe | 6,656 B | `DCF2F8F7A3A9929414D523485CC0609214B2567D2F9BB2868C5AF894F513BDFE` |
+| KeepScreenOn-Full-x86.exe | 20,992 B | `C7252AAC3E823DE3D4D5C824B4EAAD44E3436B1CE3A37849436850129C5FD50E` |
+| KeepScreenOn-Full-x64.exe | 23,552 B | `1AEBA8E3F66EABAE74970992B60B8058203520FD0D6CF8692E218EBF07FB2C1B` |

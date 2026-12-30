@@ -62,9 +62,12 @@ void *__cdecl memcpy(void *destination, const void *source, size_t count) {
 
 #define IDC_ACTION 1
 #define IDC_STATUS 2
+#define IDC_CREDIT 3
 #define IDI_KEEP_SCREEN_ON 101
 #define WINDOW_CLASS_NAME "KeepScreenOnWindow"
 #define LEGACY_WINDOW_CLASS_NAME "KeepScreenOnPowerHook"
+#define GUI_REQUEST_MUTEX_NAME "Local\\KeepScreenOn.Gui.Request"
+enum { WM_KSO_GUI_TOGGLE = WM_APP + 18, WM_KSO_GUI_SYNC = WM_APP + 19 };
 enum { MODE_DISPLAY_AND_SYSTEM = 0, MODE_SYSTEM_ONLY = 1 };
 
 #if KEEPSCREENON_FULL
@@ -88,12 +91,14 @@ static PSetProcessWorkingSetSize pSetProcessWorkingSetSize = NULL;
 static BOOL g_legacy_original_saved = FALSE;
 static BOOL g_legacy_original_screensaver_active = TRUE;
 static BOOL g_request_active = FALSE;
-#if KEEPSCREENON_LITE
-static BOOL g_screen_on = FALSE;
-#endif
+static BOOL g_remote_request_active = FALSE;
+static HANDLE g_gui_request_mutex = NULL;
 static HWND g_main_window = NULL;
 static HWND g_action_button = NULL;
 static HWND g_status_text = NULL;
+#if KEEPSCREENON_LITE
+static HWND g_credit_text = NULL;
+#endif
 static HINSTANCE g_instance = NULL;
 
 #if KEEPSCREENON_FULL
@@ -152,6 +157,7 @@ static BOOL g_tray_visible = FALSE;
 static BOOL g_tray_added = FALSE;
 static void WriteCLIText(const char *text);
 static BOOL StopRequest(void);
+static void EnableConfigurationControls(BOOL enable);
 
 enum {
     IDC_MODE = 10,
@@ -235,6 +241,40 @@ static void AppendNumber(char *destination, DWORD capacity, DWORD value) {
 
 static void SetStatus(const char *text) {
     if (g_status_text != NULL) SetWindowTextA(g_status_text, text);
+}
+
+static void PostGuiMessageToWindows(UINT message, WPARAM value) {
+    HWND after = NULL;
+    HWND window;
+    while ((window = FindWindowExA(NULL, after, WINDOW_CLASS_NAME, NULL)) != NULL) {
+        after = window;
+        if (window != g_main_window) PostMessageA(window, message, value, 0);
+    }
+}
+
+static void BroadcastGuiStatus(BOOL active) {
+    if (g_gui_request_mutex != NULL) PostGuiMessageToWindows(WM_KSO_GUI_SYNC, (WPARAM)active);
+}
+
+static void ReleaseGuiRequest(void) {
+    HANDLE mutex = g_gui_request_mutex;
+    if (mutex == NULL) return;
+    g_gui_request_mutex = NULL;
+    ReleaseMutex(mutex);
+    CloseHandle(mutex);
+}
+
+static BOOL TryAcquireGuiRequest(void) {
+    HANDLE mutex = CreateMutexA(NULL, FALSE, GUI_REQUEST_MUTEX_NAME);
+    DWORD result;
+    if (mutex == NULL) return FALSE;
+    result = WaitForSingleObject(mutex, 0);
+    if (result == WAIT_OBJECT_0 || result == WAIT_ABANDONED) {
+        g_gui_request_mutex = mutex;
+        return TRUE;
+    }
+    CloseHandle(mutex);
+    return FALSE;
 }
 
 static BOOL ResolveFunction(HMODULE module, const char *name, FARPROC *result) {
@@ -410,8 +450,19 @@ static void UpdateStatusText(void) {
     char text[160];
     DWORD remaining;
     if (!g_request_active) {
-        SetStatus("Status: Off");
-        if (g_action_button != NULL) SetWindowTextA(g_action_button, "Turn On");
+        if (g_remote_request_active) {
+            SetStatus("Status: On (another instance)");
+            if (g_action_button != NULL) SetWindowTextA(g_action_button, "Turn Off");
+            EnableConfigurationControls(FALSE);
+        } else if (g_legacy_original_saved && g_gui_request_mutex != NULL) {
+            SetStatus("Status: Restore pending; select Turn Off to retry");
+            if (g_action_button != NULL) SetWindowTextA(g_action_button, "Turn Off");
+            EnableConfigurationControls(FALSE);
+        } else {
+            SetStatus("Status: Off");
+            if (g_action_button != NULL) SetWindowTextA(g_action_button, "Turn On");
+            EnableConfigurationControls(TRUE);
+        }
         UpdateTrayIcon();
         return;
     }
@@ -433,6 +484,7 @@ static void UpdateStatusText(void) {
     }
     if (g_action_button != NULL) SetWindowTextA(g_action_button, "Turn Off");
     SetStatus(text);
+    EnableConfigurationControls(FALSE);
     UpdateTrayIcon();
 }
 
@@ -707,7 +759,7 @@ static BOOL StartRequest(DWORD mode, BOOL has_duration, DWORD minutes,
     }
     g_request_active = TRUE;
     UpdateStatusText();
-    EnableConfigurationControls(FALSE);
+    BroadcastGuiStatus(TRUE);
     return TRUE;
 }
 
@@ -716,6 +768,9 @@ static BOOL StopRequest(void) {
     if (!restored) {
         g_has_deadline = FALSE;
         CloseProcessHandles();
+        if (g_gui_request_mutex != NULL && g_action_button != NULL) {
+            SetWindowTextA(g_action_button, "Turn Off");
+        }
         if (g_request_active) {
             EnableConfigurationControls(FALSE);
             if (g_action_button != NULL) SetWindowTextA(g_action_button, "Turn Off");
@@ -729,7 +784,8 @@ static BOOL StopRequest(void) {
     g_request_active = FALSE;
     g_has_deadline = FALSE;
     CloseProcessHandles();
-    EnableConfigurationControls(TRUE);
+    BroadcastGuiStatus(FALSE);
+    ReleaseGuiRequest();
     UpdateStatusText();
     return TRUE;
 }
@@ -772,7 +828,7 @@ static void UpdateTrayIcon(void) {
     data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     data.uCallbackMessage = WM_TRAY_CALLBACK;
     data.hIcon = LoadIconA(g_instance, MAKEINTRESOURCEA(IDI_KEEP_SCREEN_ON));
-    CopyText(data.szTip, sizeof(data.szTip), g_request_active ? "KeepScreenOn: active" : "KeepScreenOn: off");
+    CopyText(data.szTip, sizeof(data.szTip), (g_request_active || g_remote_request_active) ? "KeepScreenOn: active" : "KeepScreenOn: off");
     if (g_tray_added) pShellNotifyIconA(NIM_MODIFY, &data);
     else if (pShellNotifyIconA(NIM_ADD, &data)) g_tray_added = TRUE;
 }
@@ -1233,7 +1289,7 @@ static void ToggleRequest(void) {
     DWORD target_kind;
     DWORD pid;
     char process_name[MAX_PATH];
-    if (g_request_active) {
+    if (g_request_active || (g_gui_request_mutex != NULL && g_legacy_original_saved)) {
         StopRequest();
         return;
     }
@@ -1304,9 +1360,15 @@ static void LayoutFullControls(HWND window) {
 
 #if KEEPSCREENON_LITE
 static void UpdateLiteStatus(void) {
-    if (g_screen_on) {
+    if (g_request_active) {
         SetWindowTextA(g_action_button, "Turn Off");
         SetStatus(pSetThreadExecutionState != NULL ? "Status: On" : "Status: Saver off only");
+    } else if (g_remote_request_active) {
+        SetWindowTextA(g_action_button, "Turn Off");
+        SetStatus("Status: On (another instance)");
+    } else if (g_legacy_original_saved && g_gui_request_mutex != NULL) {
+        SetWindowTextA(g_action_button, "Turn Off");
+        SetStatus("Status: Restore pending; select Turn Off to retry");
     } else {
         SetWindowTextA(g_action_button, "Turn On");
         SetStatus("Status: Off");
@@ -1314,25 +1376,71 @@ static void UpdateLiteStatus(void) {
 }
 
 static void ToggleLiteRequest(void) {
-    if (g_screen_on) {
+    if (g_request_active || g_legacy_original_saved) {
         if (!ApplyAwakeRequest(FALSE, MODE_DISPLAY_AND_SYSTEM, FALSE)) {
-            SetStatus("Status: Restore failed");
+            SetWindowTextA(g_action_button, "Turn Off");
+            SetStatus("Status: Restore failed; select Turn Off to retry");
+            BroadcastGuiStatus(TRUE);
             return;
         }
-        g_screen_on = FALSE;
         g_request_active = FALSE;
+        BroadcastGuiStatus(FALSE);
+        ReleaseGuiRequest();
     } else {
         if (!ApplyAwakeRequest(TRUE, MODE_DISPLAY_AND_SYSTEM, FALSE)) {
-            if (g_legacy_original_saved) ApplyAwakeRequest(FALSE, MODE_DISPLAY_AND_SYSTEM, FALSE);
-            SetStatus("Status: Request failed");
+            if (g_legacy_original_saved && !ApplyAwakeRequest(FALSE, MODE_DISPLAY_AND_SYSTEM, FALSE)) {
+                SetWindowTextA(g_action_button, "Turn Off");
+                SetStatus("Status: Restore failed; select Turn Off to retry");
+                BroadcastGuiStatus(TRUE);
+            } else {
+                SetStatus("Status: Request failed");
+            }
             return;
         }
-        g_screen_on = TRUE;
         g_request_active = TRUE;
+        BroadcastGuiStatus(TRUE);
     }
     UpdateLiteStatus();
 }
 #endif
+
+static void UpdateGuiStatus(void) {
+#if KEEPSCREENON_FULL
+    UpdateStatusText();
+#else
+    UpdateLiteStatus();
+#endif
+}
+
+static void ToggleLocalGuiRequest(void) {
+#if KEEPSCREENON_FULL
+    ToggleRequest();
+#else
+    ToggleLiteRequest();
+#endif
+}
+
+static void ToggleGuiRequest(void) {
+    if (g_gui_request_mutex != NULL) {
+        ToggleLocalGuiRequest();
+        return;
+    }
+    if (TryAcquireGuiRequest()) {
+        g_remote_request_active = FALSE;
+        ToggleLocalGuiRequest();
+        if (g_gui_request_mutex != NULL) {
+            if (g_legacy_original_saved) {
+                UpdateGuiStatus();
+                BroadcastGuiStatus(TRUE);
+            }
+            else if (!g_request_active) ReleaseGuiRequest();
+        }
+        return;
+    }
+    PostGuiMessageToWindows(WM_KSO_GUI_TOGGLE, 0);
+    g_remote_request_active = TRUE;
+    UpdateGuiStatus();
+}
 
 static LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM w_param, LPARAM l_param) {
     switch (message) {
@@ -1341,9 +1449,20 @@ static LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM w_para
         g_main_window = window;
         g_action_button = CreateWindowExA(0, "BUTTON", "Turn On", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
                                            40, 48, 320, 40, window, (HMENU)IDC_ACTION, instance, NULL);
+#if KEEPSCREENON_LITE
+        g_status_text = CreateWindowExA(0, "STATIC", "Status: Off", WS_CHILD | WS_VISIBLE | SS_CENTER,
+#else
         g_status_text = CreateWindowExA(0, "STATIC", "Status: Off", WS_CHILD | WS_VISIBLE | SS_LEFT,
+#endif
                                         40, 100, 320, 28, window, (HMENU)IDC_STATUS, instance, NULL);
+#if KEEPSCREENON_LITE
+        g_credit_text = CreateWindowExA(0, "STATIC", "KeepScreenOn by richie-rich90454 written in 2026",
+                                        WS_CHILD | WS_VISIBLE | SS_CENTER, 40, 136, 320, 22,
+                                        window, (HMENU)IDC_CREDIT, instance, NULL);
+        if (g_action_button == NULL || g_status_text == NULL || g_credit_text == NULL) return -1;
+#else
         if (g_action_button == NULL || g_status_text == NULL) return -1;
+#endif
 #if KEEPSCREENON_FULL
         CreateWindowExA(0, "STATIC", "Mode", WS_CHILD | WS_VISIBLE | SS_LEFT, 0, 0, 0, 0, window, (HMENU)20, instance, NULL);
         CreateWindowExA(0, "STATIC", "Duration", WS_CHILD | WS_VISIBLE | SS_LEFT, 0, 0, 0, 0, window, (HMENU)21, instance, NULL);
@@ -1362,6 +1481,7 @@ static LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM w_para
 #else
         MoveWindow(g_action_button, 32, 42, (int)LOWORD(l_param) - 64, 42, TRUE);
         MoveWindow(g_status_text, 32, 94, (int)LOWORD(l_param) - 64, 28, TRUE);
+        MoveWindow(g_credit_text, 32, 136, (int)LOWORD(l_param) - 64, 22, TRUE);
 #endif
         break;
     case WM_GETMINMAXINFO: {
@@ -1371,23 +1491,30 @@ static LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM w_para
         info->ptMinTrackSize.y = 350;
 #else
         info->ptMinTrackSize.x = 380;
-        info->ptMinTrackSize.y = 180;
+        info->ptMinTrackSize.y = 205;
 #endif
         break;
     }
     case WM_COMMAND:
         if (LOWORD(w_param) == IDC_ACTION && HIWORD(w_param) == BN_CLICKED) {
-#if KEEPSCREENON_FULL
-            ToggleRequest();
-#else
-            ToggleLiteRequest();
-#endif
+            ToggleGuiRequest();
         }
 #if KEEPSCREENON_FULL
         else if (LOWORD(w_param) == IDC_TRAY && HIWORD(w_param) == BN_CLICKED) {
             SetTrayVisible(SendMessageA(g_tray_checkbox, BM_GETCHECK, 0, 0) == BST_CHECKED);
         }
 #endif
+        return 0;
+    case WM_KSO_GUI_SYNC:
+        if (w_param == 2) {
+            if (g_gui_request_mutex != NULL) BroadcastGuiStatus(TRUE);
+        } else if (g_gui_request_mutex == NULL) {
+            g_remote_request_active = w_param != 0;
+            UpdateGuiStatus();
+        }
+        return 0;
+    case WM_KSO_GUI_TOGGLE:
+        if (g_gui_request_mutex != NULL) ToggleGuiRequest();
         return 0;
 #if KEEPSCREENON_FULL
     case WM_POWERBROADCAST:
@@ -1405,12 +1532,10 @@ static LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM w_para
 #if KEEPSCREENON_FULL
         if ((g_request_active || g_legacy_original_saved) && !StopRequest()) return 0;
 #else
-        if (g_screen_on) ToggleLiteRequest();
-        else if (g_legacy_original_saved && !ApplyAwakeRequest(FALSE, MODE_DISPLAY_AND_SYSTEM, FALSE)) {
-            SetStatus("Status: Restore failed; retry before closing.");
-            return 0;
+        if (g_request_active || g_legacy_original_saved) {
+            ToggleLiteRequest();
+            if (g_request_active || g_legacy_original_saved) return 0;
         }
-        if (g_request_active) return 0;
 #endif
         DestroyWindow(window);
         return 0;
@@ -1422,9 +1547,7 @@ static LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM w_para
 #if KEEPSCREENON_FULL
             StopRequest();
 #else
-            ApplyAwakeRequest(FALSE, MODE_DISPLAY_AND_SYSTEM, FALSE);
-            g_screen_on = FALSE;
-            g_request_active = FALSE;
+            ToggleLiteRequest();
 #endif
         }
         g_main_window = NULL;
@@ -1515,6 +1638,7 @@ void __stdcall WinMainCRTStartup(void) {
     ResolveTrayAPI();
 #endif
     if (!CreateMainWindow()) ExitProcess(1);
+    PostGuiMessageToWindows(WM_KSO_GUI_SYNC, 2);
 #if KEEPSCREENON_LITE && KEEPSCREENON_TRIM_WORKING_SET
     if (pSetProcessWorkingSetSize != NULL) {
         pSetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);

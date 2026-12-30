@@ -39,12 +39,15 @@ host. The suite uses real executable processes and native windows. It covered:
   processes, including Full x86.
 - Lite x86/x64 and Full x86/x64 window launch, toggle, resize, minimize,
   restore, and normal close.
-- Full tray enable/disable path, two independent GUI instances, reopen after
-  close, and one-minute monotonic timed expiration.
+- Full tray enable/disable path; Lite/Lite, Full/Full, and mixed Lite/Full
+  pairs were checked for status broadcast, forwarded toggles, and late-join
+  status sync; and the one-minute monotonic timed expiration.
 
 The run report is generated at
 `build/release/test-output/smoke-report.json`. The tests verify API calls and
-application state transitions. They do not observe actual display sleep,
+application state transitions. Cross-instance GUI coordination uses a
+session-local mutex and window messages; the tested build creates no extra
+worker thread or polling timer for it. The tests do not observe actual display sleep,
 automatic system sleep, explicit user sleep, shutdown, or a physical AC
 transition. Native operating-system restore failure, legacy fallback
 restoration, and shutdown restoration remain untested.
@@ -67,13 +70,13 @@ runtime testing.
 
 ## Memory and packages
 
-The ten-trial Original/Lite/Lite-untrimmed comparison is described in
+The latest ten-trial Original/Lite/Lite-untrimmed comparison is described in
 [BASELINE.md](BASELINE.md); raw data is in
-`build/memory-final4/lite-measurements.json`. Lite private-byte maxima stayed
-within the Original maximum, but x86 Lite working-set maximum was 69,632 B
-above the Original range and its peak-working-set maximum was 12,288 B above.
-One x86 working-set outlier was retained; the hard memory ceiling remains
-unverified.
+`build/memory-final5/lite-measurements.json`. Private-byte maxima stayed
+within Original. The x86 Lite peak-working-set maximum was 36,864 B above
+Original and the x64 active working-set maximum was 16,384 B above. CPU was
+0% at one-second sample resolution in idle and active states. The hard memory
+ceiling remains unverified.
 
 `tests/Package.ps1` created four versioned portable ZIP files, extracted each
 one, and confirmed that the executable hash survived the round trip. The

@@ -14,7 +14,10 @@
 - Narrow the legacy fallback to the screen-saver active setting and report that limited behavior separately.
 - Handle message-loop failure with a nonzero exit code.
 - Record the original executable hashes, runtime measurements, and compatibility findings in `BASELINE.md`.
-- The repeated final Lite comparison still shows 4–8 KiB private-counter maximums above the original observed range; the strict memory ceiling remains unverified.
+- The latest ten-trial Lite comparison keeps private-byte maxima within Original; x86 peak-working-set and x64 active working-set maxima remain above Original, so the strict memory ceiling remains unverified.
+- Restored the centered Lite status and the “KeepScreenOn by richie-rich90454 written in 2026” credit line.
+- Coordinated all Lite/Full GUI instances in one Windows session with a shared request owner, message-driven status updates, and forwarded toggles; no worker thread or status polling was added.
+- Switched the four-target build to Clang `-Oz` after it reduced each Full executable by 512 bytes with no Lite size change.
 
 The Unreleased binaries are local build candidates. Legacy Windows runtime behavior, physical power behavior, hosted CI, and public distribution remain unverified or externally blocked.
 

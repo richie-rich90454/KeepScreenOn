@@ -18,6 +18,7 @@ public static class KeepScreenOnNativeTest {
     [DllImport("user32.dll", CharSet=CharSet.Ansi)] public static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int count);
     [DllImport("user32.dll", CharSet=CharSet.Ansi)] public static extern bool GetWindowRect(IntPtr window, out RECT rect);
     [DllImport("user32.dll", CharSet=CharSet.Ansi)] public static extern bool GetClientRect(IntPtr window, out RECT rect);
+    [DllImport("user32.dll", CharSet=CharSet.Ansi)] public static extern int GetWindowLong(IntPtr window, int index);
     [DllImport("user32.dll", CharSet=CharSet.Ansi)] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command);
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
@@ -83,6 +84,64 @@ function Click-Action([IntPtr]$Window) {
 
 function Post-Command([IntPtr]$Window, [int]$ControlId) {
     [KeepScreenOnNativeTest]::PostMessage($Window, 0x0111, [IntPtr]$ControlId, [IntPtr]::Zero) | Out-Null
+}
+
+function Test-GuiPair([string]$Name, [string]$FirstPath, [string]$SecondPath) {
+    $instances = [System.Collections.Generic.List[object]]::new()
+    try {
+        $first = Start-Gui $FirstPath
+        $instances.Add($first)
+        $second = Start-Gui $SecondPath
+        $instances.Add($second)
+        $firstWindow = [IntPtr]$first.MainWindowHandle
+        $secondWindow = [IntPtr]$second.MainWindowHandle
+        Wait-GuiText $firstWindow 2 'Status: Off' | Out-Null
+        Wait-GuiText $secondWindow 2 'Status: Off' | Out-Null
+
+        Click-Action $firstWindow
+        Wait-GuiText $firstWindow 2 $(if ($FirstPath -like '*Full*') { 'Display and system awake' } else { 'Status: On' }) | Out-Null
+        Wait-GuiText $secondWindow 2 'Status: On (another instance)' | Out-Null
+        Click-Action $secondWindow
+        Wait-GuiText $firstWindow 2 'Status: Off' | Out-Null
+        Wait-GuiText $secondWindow 2 'Status: Off' | Out-Null
+
+        Click-Action $secondWindow
+        Wait-GuiText $secondWindow 2 $(if ($SecondPath -like '*Full*') { 'Display and system awake' } else { 'Status: On' }) | Out-Null
+        Wait-GuiText $firstWindow 2 'Status: On (another instance)' | Out-Null
+        Click-Action $firstWindow
+        Wait-GuiText $firstWindow 2 'Status: Off' | Out-Null
+        Wait-GuiText $secondWindow 2 'Status: Off' | Out-Null
+
+        Click-Action $firstWindow
+        Wait-GuiText $firstWindow 2 $(if ($FirstPath -like '*Full*') { 'Display and system awake' } else { 'Status: On' }) | Out-Null
+        $second.CloseMainWindow() | Out-Null
+        Assert-True ($second.WaitForExit(5000)) "$Name remote peer did not close cleanly."
+        $second.Refresh()
+        Assert-True ($second.ExitCode -eq 0) "$Name remote peer returned a failure exit code."
+        $instances.Remove($second) | Out-Null
+
+        $second = Start-Gui $SecondPath
+        $instances.Add($second)
+        $secondWindow = [IntPtr]$second.MainWindowHandle
+        Wait-GuiText $secondWindow 2 'Status: On (another instance)' | Out-Null
+        Click-Action $secondWindow
+        Wait-GuiText $firstWindow 2 'Status: Off' | Out-Null
+        Wait-GuiText $secondWindow 2 'Status: Off' | Out-Null
+
+        $passed.Add("$Name shared state, forwarded toggles, and late-join sync")
+    } finally {
+        foreach ($instance in $instances) {
+            if (-not $instance.HasExited) {
+                $window = [IntPtr]$instance.MainWindowHandle
+                if ($window -ne [IntPtr]::Zero) {
+                    [KeepScreenOnNativeTest]::PostMessage($window, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+                }
+                if (-not $instance.WaitForExit(5000)) {
+                    Stop-Process -Id $instance.Id -Force -ErrorAction SilentlyContinue
+                }
+            }
+        }
+    }
 }
 
 $passed = [System.Collections.Generic.List[string]]::new()
@@ -199,6 +258,13 @@ foreach ($testCase in @(
     $button = [KeepScreenOnNativeTest]::GetDlgItem($window, 1)
     $statusControl = [KeepScreenOnNativeTest]::GetDlgItem($window, 2)
     Assert-True ([KeepScreenOnNativeTest]::Text($button) -eq 'Turn On') "$($testCase.Name) did not start Off."
+    if (-not $testCase.Full) {
+        $credit = [KeepScreenOnNativeTest]::GetDlgItem($window, 3)
+        Assert-True (([KeepScreenOnNativeTest]::GetWindowLong($statusControl, -16) -band 1) -ne 0) 'Lite status text is not centered.'
+        Assert-True (([KeepScreenOnNativeTest]::GetWindowLong($credit, -16) -band 1) -ne 0) 'Lite credit text is not centered.'
+        Assert-True ([KeepScreenOnNativeTest]::Text($credit) -eq 'KeepScreenOn by richie-rich90454 written in 2026') 'Lite credit line is missing or changed.'
+        $passed.Add('Lite centered status and 2026 credit')
+    }
     if ($testCase.Full) {
         $duration = [KeepScreenOnNativeTest]::GetDlgItem($window, 11)
         $customMinutes = [KeepScreenOnNativeTest]::GetDlgItem($window, 12)
@@ -254,16 +320,9 @@ foreach ($testCase in @(
     $passed.Add("$($testCase.Name) launch, toggle, resize, minimize, restore, close")
 }
 
-$firstInstance = Start-Gui $fullX64
-$secondInstance = Start-Gui $fullX64
-Assert-True ($firstInstance.MainWindowHandle -ne $secondInstance.MainWindowHandle) 'Two GUI instances did not create independent windows.'
-[KeepScreenOnNativeTest]::PostMessage([IntPtr]$firstInstance.MainWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
-[KeepScreenOnNativeTest]::PostMessage([IntPtr]$secondInstance.MainWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
-Assert-True ($firstInstance.WaitForExit(5000) -and $secondInstance.WaitForExit(5000)) 'Multiple GUI instances did not close cleanly.'
-$reopened = Start-Gui $fullX64
-[KeepScreenOnNativeTest]::PostMessage([IntPtr]$reopened.MainWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
-Assert-True ($reopened.WaitForExit(5000)) 'Full did not reopen after normal closure.'
-$passed.Add('Multiple instances and reopen after close')
+Test-GuiPair 'Lite x86 + Lite x64' $liteX86 $liteX64
+Test-GuiPair 'Full x64 + Full x86' $fullX64 $fullX86
+Test-GuiPair 'Lite x64 + Full x86' $liteX64 $fullX86
 
 $timedOut = Start-Process -FilePath $fullX64 -ArgumentList @('--on', '--minutes', '1') -RedirectStandardOutput (Join-Path $tempRoot 'timer.out') -PassThru
 Assert-True ($timedOut.WaitForExit($TimedWaitSeconds * 1000)) 'One-minute CLI request did not expire.'

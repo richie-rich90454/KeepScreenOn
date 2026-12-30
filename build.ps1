@@ -86,7 +86,7 @@ function Build-Target {
         "/nologo",
         "/c",
         "/TC",
-        "/O1",
+        "/clang:-Oz",
         "/GS-",
         "/Zl",
         "/W4",

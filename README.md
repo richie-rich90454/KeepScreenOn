@@ -10,6 +10,7 @@ There is no installer, service, network access, telemetry, or power-plan change.
 |---|---:|---:|
 | Immediate display and system awake request | Yes | Yes |
 | Simple native window | Yes | Yes |
+| Shared on/off state across Lite and Full GUI windows | Yes | Yes |
 | System awake while display may sleep | — | Yes |
 | Indefinite or timed activation | — | Yes |
 | AC-power-aware activation | — | Yes |
@@ -62,7 +63,7 @@ Process-name binding takes one snapshot when activation starts. It monitors ever
 
 ## Use the GUI
 
-Open either executable and select **Turn On**. Select **Turn Off** or close the window to release the request. Lite keeps only this action and its status. Full lets you select the power mode, duration, optional target process, AC-only behavior, and tray icon before activation.
+Open either executable and select **Turn On**. Select **Turn Off** or close the window to release the request. Lite shows a centered status and the credit line “KeepScreenOn by richie-rich90454 written in 2026.” Lite and Full GUI windows in the same Windows session share one active request: every open window updates its status, and selecting **Turn Off** in any window toggles the active request. Full lets you select the power mode, duration, optional target process, AC-only behavior, and tray icon before activation.
 
 Full duration choices are indefinite, 15 minutes, 30 minutes, 1 hour, 2 hours, 4 hours, 8 hours, or a custom number of minutes from 1 to 10,080. Expiration uses the monotonic `GetTickCount` clock and a message-aware wait; it does not poll periodically. System clock changes do not move the deadline.
 
@@ -88,13 +89,13 @@ The normal no-argument launch opens the GUI. Examples:
 .\KeepScreenOn-Full-x64.exe --off
 ```
 
-`--minutes` accepts 1 through 10,080. `--process-name` accepts an executable name such as `render.exe`, not a path. Process-name monitoring follows the startup snapshot described above. Only one persistent Full CLI request may be active at a time. `--off` cancels that CLI request; it cannot inspect or cancel a GUI request or an unrelated process’s execution-state request. `--status` reports only whether a Full CLI request is active.
+`--minutes` accepts 1 through 10,080. `--process-name` accepts an executable name such as `render.exe`, not a path. Process-name monitoring follows the startup snapshot described above. Only one persistent Full CLI request may be active at a time. `--off` cancels that CLI request; it cannot inspect or cancel a GUI request or an unrelated process’s execution-state request. `--status` reports only whether a Full CLI request is active. GUI requests use their own shared Lite/Full window state.
 
 Use `--help` for the full option synopsis. Invalid syntax and target-process failures return nonzero exit codes.
 
 ## Build
 
-Requirements: PowerShell, LLVM `clang-cl` and `lld-link`, and a Windows 10 SDK. Building Full or all four binaries also requires LLVM `llvm-rc`; Lite-only builds do not. Build all four standalone binaries and inspect their PE headers, imports, dependencies, and edition-specific strings:
+Requirements: PowerShell, LLVM `clang-cl` and `lld-link`, and a Windows 10 SDK. The build uses Clang `-Oz` to keep the standalone images small. Building Full or all four binaries also requires LLVM `llvm-rc`; Lite-only builds do not. Build all four standalone binaries and inspect their PE headers, imports, dependencies, and edition-specific strings:
 
 ```powershell
 .\build.ps1
@@ -124,7 +125,7 @@ Compilation and static PE inspection do not replace tests of real display sleep,
 
 The application remains in `KeepScreenOn.c`, written in C and implemented directly with Win32 windows, controls, and messages, with no custom GDI rendering. Lite and Full share the same power-request and lifecycle code; Full-only controls, command-line parsing, process monitoring, power-source handling, and tray support are removed from Lite at compile time.
 
-Both editions are CRT-free. Their current static imports are KERNEL32.dll and USER32.dll. Full resolves `SetThreadExecutionState`, power status, Toolhelp process enumeration, and `Shell_NotifyIconA` dynamically where optional API availability matters. Each x86 build targets PE32/i386, GUI subsystem 4.0; x64 targets PE32+/AMD64, GUI subsystem 5.2. The x86 executable’s image settings do not prove compatibility with Windows 95.
+Both editions are CRT-free. Their current static imports are KERNEL32.dll and USER32.dll. Full resolves `SetThreadExecutionState`, power status, Toolhelp process enumeration, and `Shell_NotifyIconA` dynamically where optional API availability matters. A session-local mutex elects one GUI request owner; native window messages forward toggles and share status without a polling timer or worker thread. Each x86 build targets PE32/i386, GUI subsystem 4.0; x64 targets PE32+/AMD64, GUI subsystem 5.2. The x86 executable’s image settings do not prove compatibility with Windows 95.
 
 ## Performance and measurement
 
@@ -134,32 +135,30 @@ The report includes private bytes, working set, peak counters, CPU,
 thread/handle counts, and GDI/USER objects. It retains outliers and marks the
 strict memory ceiling as unverified wherever the current range exceeds the
 original observed range. The generated trial data is in
-`build/memory-final4/lite-measurements.json`.
+`build/memory-final5/lite-measurements.json`.
 
-Lite keeps the one-time working-set trim. In the current ten-trial comparison
-it lowers the median working set by about 5.9 MiB on x86 and 5.3 MiB on x64
-against the untrimmed build while private-byte ranges overlap. It does not reduce committed/private bytes and
-can cause page faults when those pages are used again. The report measures the
-trade-off rather than describing the trim as a committed-memory optimization.
+The event-driven GUI sync adds no worker thread, timer, or idle CPU work. The
+ten-trial Lite comparison measured 0% CPU at one-second resolution in idle and
+active states. Its active GUI request uses one extra mutex handle per process.
 
-| Lite build | Original idle private median | Current idle private median | Original idle working-set median | Current idle working-set median |
-|---|---:|---:|---:|---:|
-| x86 | 1,568,768 B | 1,562,624 B | 2,603,008 B | 2,592,768 B |
-| x64 | 1,302,528 B | 1,314,816 B | 2,422,784 B | 2,412,544 B |
+| State | Architecture | Original private median | Lite private median | Original working-set median | Lite working-set median |
+|---|---|---:|---:|---:|---:|
+| Idle | x86 | 1,568,768 B | 1,560,576 B | 2,603,008 B | 2,598,912 B |
+| Active | x86 | 1,568,768 B | 1,560,576 B | 2,631,680 B | 2,648,064 B |
+| Idle | x64 | 1,323,008 B | 1,316,864 B | 2,437,120 B | 2,428,928 B |
+| Active | x64 | 1,323,008 B | 1,316,864 B | 2,461,696 B | 2,478,080 B |
 
-The current idle peak-working-set medians were 8,400,896 B (x86) and
-7,544,832 B (x64), versus 8,382,464 B and 7,557,120 B for the original.
-Private-byte maxima stayed within the original maximum on both architectures.
-The x86 Lite maximum working set was 69,632 B above the original range, and
-its maximum peak working set was 12,288 B above. Trial 8 contains a resident
-working-set outlier even though Lite private bytes were lower than Original.
-The strict memory ceiling therefore remains unverified. CPU was 0% at
-one-second sampling resolution; handle and GDI counts matched, USER objects
-were one lower, and both versions' thread counts ranged from 3 to 4.
+The trim lowers Lite working-set medians by about 5.8 MiB on x86 and 5.2 MiB
+on x64 versus the untrimmed build; private-byte ranges overlap. It does not
+reduce committed/private bytes and may cause page faults when trimmed pages
+are needed again. Current private-byte maxima stayed within Original. The x86
+peak-working-set maximum was 36,864 B above Original, and the x64 active
+working-set maximum was 16,384 B above. The strict memory ceiling remains
+unverified. GDI/USER counts matched Original; see `BASELINE.md` for ranges.
 
 ## Privacy and security
 
-KeepScreenOn makes no network requests and writes no settings. Full uses short-lived named synchronization objects only to let `--off` cancel its running CLI request. Process monitoring takes a snapshot and opens synchronization handles to matching processes; it does not read process memory or inspect files. The app does not request elevation or modify a power plan.
+KeepScreenOn makes no network requests and writes no settings. Full uses named synchronization objects for its CLI owner and cancellation, and Lite/Full GUI windows use a session-local mutex while one shared GUI request is active. Window messages update other open GUI instances without a worker thread or periodic status polling. Process monitoring takes a snapshot and opens synchronization handles to matching processes; it does not read process memory or inspect files. The app does not request elevation or modify a power plan.
 
 For security reports, see [SECURITY.md](SECURITY.md). Please include the exact executable, OS version, architecture, and reproduction steps.
 
@@ -171,7 +170,7 @@ For security reports, see [SECURITY.md](SECURITY.md). Please include the exact e
 
 **A process name is not found.** Use the exact executable filename, including `.exe`, with no directory path. The app binds processes present in its startup snapshot; later launches are outside that request.
 
-**Can I run two CLI requests?** No. Full permits one persistent CLI request so `--off` has an unambiguous owner. GUI instances remain independent.
+**Can I run two CLI requests?** No. Full permits one persistent CLI request so `--off` has an unambiguous owner. Lite and Full GUI windows share one GUI request across the current Windows session.
 
 **Does Windows 95 work?** The x86 image is configured as a legacy PE candidate and uses ANSI APIs, but the application has not been run in Windows 95. It is not claimed as verified Windows 95 software.
 

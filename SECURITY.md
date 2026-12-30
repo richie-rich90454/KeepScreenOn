@@ -30,9 +30,12 @@ two weeks.
 
 The source is a local GUI and command-line utility. It contains no network
 calls, telemetry, account handling, or persistent configuration. Full uses
-named synchronization objects only while a CLI request runs so another Full
-CLI invocation can query or cancel that request. It does not request elevation
-or modify a power plan.
+named synchronization objects while a CLI request runs so another Full CLI
+invocation can query or cancel it. Lite and Full GUI windows use a
+session-local mutex while one GUI request is active and exchange window
+messages for status and toggle forwarding. This coordination has no worker
+thread or periodic polling. The app does not request elevation or modify a
+power plan.
 
 On systems that use the legacy fallback, the application changes the
 screen-saver active setting while enabled and attempts to restore its previous
