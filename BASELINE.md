@@ -54,7 +54,7 @@ The comparison in this section documents the first source refinement and is
 kept as historical evidence. The final shared-source candidates and the latest
 matched comparison are recorded below.
 
-`build.ps1` builds both architectures with Clang 23.0.0, LLD 23.0.0, and the installed Windows SDK. It uses `/Brepro`; two consecutive runs produced identical hashes.
+The CMake release preset builds both architectures with Clang 23.0.0, LLD 23.0.0, and the installed Windows SDK. It uses `/Brepro`; two consecutive runs produced identical hashes.
 
 | Artifact | Size | SHA-256 | PE details |
 | --- | ---: | --- | --- |

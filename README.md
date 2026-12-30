@@ -109,20 +109,19 @@ The outputs are written to `build/release/`:
 - `KeepScreenOn-Full-x86.exe`
 - `KeepScreenOn-Full-x64.exe`
 
-The configure and build presets are also available in CMake GUI and IDE integrations. `build.ps1` remains as a compatibility wrapper for building selected targets and validating their PE files:
+Use the CMake presets for all configure and build operations. To build one target only, select it by name:
 
-```powershell
-.\build.ps1 -Edition Full -Architecture x64
+```sh
+cmake --build --preset windows-release --target KeepScreenOn-Full-x64 --parallel
 ```
 
 Run PE validation, Clang static analysis, and the Windows smoke suite (including a one-minute expiry check) with:
 
-```powershell
+```sh
 ctest --preset windows-release --parallel 1
-.\tests\Package.ps1 -BuildDirectory .\build\release
 ```
 
-The `windows-ci` preset also builds and tests the isolated restore-retry executable. GitHub Actions runs the checks on pushes and pull requests. Pushing a tag that matches `VERSION` builds, validates, packages, and publishes the release assets automatically.
+PowerShell scripts under `tests/` support CTest and release packaging on Windows; they are not build entry points. The `windows-ci` preset also builds and tests the isolated restore-retry executable. GitHub Actions runs the checks on pushes and pull requests. Pushing a tag that matches `VERSION` builds, validates, packages, and publishes the release assets automatically.
 
 Compilation and static PE inspection do not replace tests of real display sleep, system sleep, AC transitions, or older operating systems.
 
