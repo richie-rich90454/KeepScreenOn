@@ -57,10 +57,13 @@ one-second resolution, private-byte maxima stayed within Original, and some
 peak working-set readings exceeded the observed Original range. The strict
 Lite memory ceiling remains unverified.
 
-No hosted GitHub Actions run has occurred from this checkout. The workflow is
-configured to install its pinned toolchain, then repeat the CMake build, tests,
-and packaging before publishing a tag whose value matches `VERSION`. No
-release tag has been pushed and no public release has been created here. Legacy Windows runtime and actual
-physical display/sleep/AC behavior remain untested; see
+The pushed `main` workflow run [52756075457](https://github.com/richie-rich90454/KeepScreenOn/actions/runs/52756075457)
+and the tag-triggered v1.0.0 release run
+[52756155929](https://github.com/richie-rich90454/KeepScreenOn/actions/runs/52756155929)
+both passed. The latter installed the pinned toolchain, built and tested all
+four release targets plus the restore-test executable, packaged the assets,
+and published the
+[v1.0.0 release](https://github.com/richie-rich90454/KeepScreenOn/releases/tag/v1.0.0).
+Legacy Windows runtime and actual physical display/sleep/AC behavior remain untested; see
 [COMPATIBILITY.md](COMPATIBILITY.md) and
 [DISTRIBUTION_BLOCKERS.md](DISTRIBUTION_BLOCKERS.md).

@@ -41,13 +41,13 @@ The short demonstration shows the Lite action switching between Off and On:
 
 ## Downloads
 
-There is no verified public release yet. Local build outputs are development candidates and are not presented as downloads. See [Releases](https://github.com/richie-rich90454/KeepScreenOn/releases) after a release has been published.
+Download the four standalone executables and portable ZIPs from the [KeepScreenOn v1.0.0 release](https://github.com/richie-rich90454/KeepScreenOn/releases/tag/v1.0.0). The release also includes source, build and PE reports, release notes, and SHA-256 checksums.
 
 Choose x64 for 64-bit Windows. Choose x86 for 32-bit Windows and older x86 systems. Windows 95 cannot run the x64 executable. The x86 images are built for PE subsystem 4.0 and i386 instructions, but Windows 95 runtime compatibility has not been verified.
 
 ## Compatibility and power behavior
 
-The four current candidates pass PE and import inspection. The x86 files use
+The four v1.0.0 binaries passed local and hosted PE and import inspection. The x86 files use
 PE32/i386 with OS and subsystem version 4.0; this does not establish Windows
 95 runtime compatibility. The Windows 11 x64 host smoke suite passed for all
 four files. The test exercised real application calls and state transitions,

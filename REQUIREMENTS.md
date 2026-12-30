@@ -1,10 +1,10 @@
 # Requirements traceability
 
-This ledger is current for the v1.0.0 local candidate in this checkout. Each row has
-one of the six states requested by the continuation directive. `VERIFIED`
-means the cited test or inspection ran; it does not extend beyond that
-evidence. The project is not release-complete while any critical gate below is
-open.
+This ledger is current after the v1.0.0 public release. Each row has one of
+the six states requested by the continuation directive. `VERIFIED` means the
+cited test or inspection ran; it does not extend beyond that evidence. The
+release passed hosted CI; remaining compatibility, hardware, and distribution
+gates are listed separately and do not imply tests that were not run.
 
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
@@ -86,29 +86,29 @@ open.
 | T7 | Keep real runtime tests distinct from mocks | Real process/GUI smoke test | `VERIFICATION.md` identifies actual scope and limits | VERIFIED |
 | T8 | Test x86/x64 on available modern OS and legacy OS where possible | Windows 11 x64 host plus legacy test matrix | Four modern-host builds passed; legacy OS rows are externally blocked | IN PROGRESS |
 | T9 | Exercise CLI restore-retry recovery after repeated failures | Test-only Full build and `tests/RestoreRetry.ps1` | Three injected restore failures, a second cancellation during retry, eventual exit, and owner release passed; report in `build/restore-test/test-output/restore-retry-report.json` | VERIFIED |
-| CI1 | Build Lite and Full for x86 and x64 in GitHub Actions | `.github/workflows/windows.yml` | CMake release preset builds all four edition/architecture targets | IMPLEMENTED |
-| CI2 | Include compiler warnings, static analysis, and automated tests in CI | Workflow configure/build and CTest steps | Local equivalents passed; hosted Actions run not available | IMPLEMENTED |
-| CI3 | Validate PE/dependencies, report sizes/hashes, package and upload artifacts | Workflow and package script | Local PE/package validation passed; no hosted artifact run | IMPLEMENTED |
-| CI4 | Pin CI compiler and record build tool versions | CMake 4.5.2, Ninja 1.13.2, LLVM 23.1.7; build manifest records compiler/linker/SDK | Workflow pins and checks tool versions; local build records Clang 23.0.0git, LLD 23.0.0, SDK 10.0.26100.0 | IMPLEMENTED |
-| CI5 | Verify hosted workflow output | GitHub Actions run | GitHub CLI token is invalid; no hosted run evidence | BLOCKED BY EXTERNAL CONSTRAINT |
+| CI1 | Build Lite and Full for x86 and x64 in GitHub Actions | `.github/workflows/windows.yml` | Hosted tag run 52756155929 built all four edition/architecture targets | VERIFIED |
+| CI2 | Include compiler warnings, static analysis, and automated tests in CI | Workflow configure/build and CTest steps | Hosted tag run 52756155929 passed static analysis, smoke, and restore-retry checks | VERIFIED |
+| CI3 | Validate PE/dependencies, report sizes/hashes, package and upload artifacts | Workflow and package script | Hosted tag run 52756155929 uploaded the verified release bundle | VERIFIED |
+| CI4 | Pin CI compiler and record build tool versions | CMake 4.5.2, Ninja 1.13.2, LLVM 23.1.7; build manifest records compiler/linker/SDK | Hosted run checked pinned versions; local build records Clang 23.0.0git, LLD 23.0.0, SDK 10.0.26100.0 | VERIFIED |
+| CI5 | Verify hosted workflow output | GitHub Actions run | [v1.0.0 workflow run 52756155929](https://github.com/richie-rich90454/KeepScreenOn/actions/runs/52756155929) passed | VERIFIED |
 | P1 | Write an immediate product/value introduction and edition comparison | README | README opening and Lite/Full table | VERIFIED |
 | P2 | Document downloads, architecture choice, compatibility, usage, CLI, performance, build, security, FAQ, contributing, and license | README plus linked reports | `README.md`, `COMPATIBILITY.md`, `BASELINE.md`, `VERIFICATION.md` | VERIFIED |
 | P3 | Maintain community standards, issue/PR templates, changelog, and release notes | `.github/ISSUE_TEMPLATE/bug_report.md`, `.github/ISSUE_TEMPLATE/feature_request.md`, `.github/ISSUE_TEMPLATE/custom.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/PULL_REQUEST_TEMPLATE/*.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, `RELEASE_NOTES.md` | Updated templates and community files are present; repository-host rendering remains unverified | IMPLEMENTED |
 | P4 | Create optimized app icon, screenshots, social preview, and demo GIF | `assets/`, `demo.gif` | Full icon PE resource; authentic Off/On window captures; assets inspected | VERIFIED |
 | P5 | Use relevant search terms and provide discoverability guidance | README and `DISTRIBUTION_BLOCKERS.md` | Natural Windows keep-awake/sleep/portable/Win32/legacy terms and topic suggestions | IMPLEMENTED |
-| P6 | Update repository About/topics/social preview and website field | GitHub repository settings | Local social preview prepared; invalid GitHub token prevents setting changes | BLOCKED BY EXTERNAL CONSTRAINT |
+| P6 | Update repository About/topics/social preview and website field | GitHub repository settings | Social preview is prepared; About/topics/social preview settings have not been changed | IN PROGRESS |
 | P7 | Add site metadata only if an associated site exists | No project website in checkout | `DISTRIBUTION_BLOCKERS.md` records no site to update | VERIFIED |
 | P8 | Study successful lightweight utility presentation and identify honest differentiation | PowerToys Awake comparison in README | Official PowerToys documentation cited; dedicated portable Lite/Full use case documented | VERIFIED |
 | P9 | Avoid engagement manipulation and unsupported claims | README/release wording | No fabricated compatibility, benchmarks, download URLs, or engagement claims | VERIFIED |
 | S1 | Document security scope and vulnerability contact | `SECURITY.md` | Local-only behavior, process access, no network/elevation/power-plan writes documented | IMPLEMENTED |
 | W1 | Confirm distinct WinGet package identifier availability | Requires working WinGet CLI/source search | Alias cannot start; IDs remain unconfirmed | BLOCKED BY EXTERNAL CONSTRAINT |
-| W2 | Create Lite/Full manifests with valid URLs, versions, hashes, architecture, and portable behavior | Requires public versioned release URLs | No public URLs exist; no placeholder manifests committed | BLOCKED BY EXTERNAL CONSTRAINT |
+| W2 | Create Lite/Full manifests with valid URLs, versions, hashes, architecture, and portable behavior | Public v1.0.0 assets plus WinGet manifests | Release URLs and SHA-256 values exist; identifiers remain unconfirmed and no manifests are committed | BLOCKED BY EXTERNAL CONSTRAINT |
 | W3 | Validate manifests against current WinGet schema and test install/upgrade/uninstall | Requires working `winget` and real manifests | `winget.exe` alias launch failed before startup | BLOCKED BY EXTERNAL CONSTRAINT |
-| W4 | Submit manifests only with valid authorization and report approval state | External submission | No release or valid GitHub authentication | BLOCKED BY EXTERNAL CONSTRAINT |
+| W4 | Submit manifests only with valid authorization and report approval state | External submission | No WinGet manifests have been submitted; the local WinGet alias failed before startup | BLOCKED BY EXTERNAL CONSTRAINT |
 | RLS1 | Use semantic version and maintain changelog/release notes/build provenance | `VERSION` 1.0.0, CMake, CI manifest, and release docs | Four reproducible hashes and local tool versions recorded | VERIFIED |
-| RLS2 | Package four executables and checksums with edition/compatibility/build notes and source archive | `tests/Package.ps1`; tag workflow creates all release assets | ZIP round trips passed; CI creates the source archive and SHA-256 list | IMPLEMENTED |
-| RLS3 | Preserve history and tag only after release gates pass | Git history preserved; release workflow waits for a matching tag | Memory and legacy/power verification remain open; no tag created | IN PROGRESS |
-| RLS4 | Publish a public release with four assets | Tag-triggered GitHub Actions release job | No release tag has been pushed; public URLs do not exist | BLOCKED BY EXTERNAL CONSTRAINT |
+| RLS2 | Package four executables and checksums with edition/compatibility/build notes and source archive | `tests/Package.ps1`; tag workflow creates all release assets | Local ZIP round trips passed; the public release contains all four editions/architectures, source, notes, manifest, PE report, and checksums | VERIFIED |
+| RLS3 | Preserve history and publish a tag only after hosted build and test checks pass | Git history, annotated tag, and tag-triggered workflow | Tag `v1.0.0` points to `3c2b0d8`; hosted build and test checks passed before publication | VERIFIED |
+| RLS4 | Publish a public release with four assets | Tag-triggered GitHub Actions release job | Public v1.0.0 release contains 14 assets, including all four executables and four portable ZIPs | VERIFIED |
 | D1 | Delegate independent research/reviews while retaining one integration owner | Read-only compatibility, API, distribution, and review agents | Findings returned; C integration remained centralized | VERIFIED |
 | D2 | Perform adversarial milestone review and correct valid findings | Independent source and documentation reviews | Restore retry is deterministically exercised; stale memory/GDI wording, templates, Lite resource-tool lookup, test-hook release safety, and G5 traceability findings were corrected; final source/docs reviews returned no actionable issue | VERIFIED |
 | G1 | Pass architecture gate | A1–A8 | Shared C source, native GUI, compile-time exclusion, no CRT | VERIFIED |
@@ -116,5 +116,5 @@ open.
 | G3 | Pass Full gate including real power and tray behavior | F1–F17, T2/T3/T6 | CLI/timer/process paths pass; real sleep/power and all tray actions not verified | IN PROGRESS |
 | G4 | Pass compatibility gate including legacy runtime | C1–C22 | PE targets inspected; legacy runtime and physical power tests unavailable | IN PROGRESS |
 | G5 | Pass verification gate with no open critical defects | T1–T9 | Local automated tests and deterministic restore retry injection pass; real OS power/restore/shutdown and legacy-runtime behavior remain open | IN PROGRESS |
-| G6 | Pass distribution gate with four binaries, CI, manifests, and release artifacts | B1–B6, CI1–CI5, W1–W4, RLS1–RLS4 | Local builds/packages pass; hosted CI, WinGet, and public release remain blocked | IN PROGRESS |
-| G7 | Pass public presentation gate | P1–P9, S1 | Local README/assets/community docs ready; GitHub metadata upload unavailable | IN PROGRESS |
+| G6 | Pass distribution gate with four binaries, CI, manifests, and release artifacts | B1–B6, CI1–CI5, W1–W4, RLS1–RLS4 | Hosted CI and public release pass; WinGet identifiers/manifests remain open | IN PROGRESS |
+| G7 | Pass public presentation gate | P1–P9, S1 | README and assets are published; repository metadata settings remain unfinished | IN PROGRESS |

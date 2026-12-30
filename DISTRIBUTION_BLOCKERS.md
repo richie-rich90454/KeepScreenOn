@@ -1,15 +1,19 @@
 # Distribution and release status
 
-The v1.0.0 CMake build and local validation pass. The GitHub Actions workflow
-now rebuilds and tests the four binaries, creates portable ZIPs, raw
-executables, a source archive and SHA-256 list, then publishes them when a tag
-matches `VERSION`. No tag has been pushed from this checkout, so there are no
-public release assets or download URLs yet.
+The v1.0.0 release is published at
+<https://github.com/richie-rich90454/KeepScreenOn/releases/tag/v1.0.0>.
+Commit `3c2b0d8` is on `main` and tagged `v1.0.0`. Hosted Actions run
+52756155929 passed its pinned toolchain check, four-target build, PE and
+static-analysis checks, Windows smoke suite, restore-retry check, and
+packaging; the release job published 14 assets. Legacy runtime, strict Lite
+memory, and physical power checks remain open and are disclosed in the release
+notes.
 
 ## GitHub repository metadata
 
-- The saved local GitHub CLI credential is invalid. This does not block the
-  release workflow, which uses its scoped Actions token after verification.
+- The GitHub CLI OAuth credential has `repo` but not `workflow` scope. The
+  `main` and `v1.0.0` refs were pushed with the configured SSH key; the release
+  workflow used its scoped Actions token.
 - The repository description, topics, About fields, and social preview have
   not been updated on GitHub.
 - No maintained project website was found in the checkout; leave the website
@@ -25,13 +29,14 @@ compatibility.
 
 ## WinGet
 
-- No public release asset URL exists until the verified release workflow runs.
+- The release provides versioned Lite and Full x86/x64 ZIPs with public URLs
+  and SHA-256 values.
 - Lite and Full package identifiers have not been confirmed as available in
   the current community source.
 - The local `winget.exe` app-execution alias failed before process startup.
 
-After a public release, confirm both identifiers, author portable manifests
-with the published ZIP URLs and SHA-256 values, run
+If pursuing WinGet distribution, confirm both identifiers, author portable
+manifests with the published ZIP URLs and SHA-256 values, run
 `winget validate --manifest`, test install/upgrade/uninstall, and submit them.
 No manifest with placeholder URLs is committed.
 
