@@ -1,101 +1,66 @@
-# Verification report
+# KeepScreenOn 1.0.0 verification
 
-Local Windows 11 x64 host: `Microsoft Windows NT 10.0.26300.0`. Commands and
-reports below refer to the current checkout. Local build and package outputs
-are under ignored `build/` directories, not published release assets.
+These results were produced on the local Windows 11 x64 host, reported as
+`Microsoft Windows NT 10.0.26300.0`, with CMake 4.4.2, Ninja 1.13.2,
+clang-cl/LLD 23.0.0git, and Windows SDK 10.0.26100.0. Local outputs are under
+ignored `build/` directories and are not public downloads.
 
-## Build and static inspection
+## CMake build and binary checks
 
-`build.ps1 -Edition All -Architecture All -OutputDirectory build\release`
-completed for the four shared-source configurations. A second build into
-`build\repro` produced the same SHA-256 for each executable. Tool provenance
-is recorded in the generated `build-manifest.json` files.
+Both `windows-release` and `windows-ci` CMake presets configured and built
+successfully. The CI preset also built the isolated restore-test executable in
+`build/restore-test/`, outside the four release outputs.
 
-A Lite x86 build also passed with `llvm-rc` removed from `PATH`, while
-`clang-cl`, `lld-link`, and `llvm-readobj` remained available. Full resolves
-the resource compiler because it embeds the icon; Lite does not require it.
+The PE verifier passed for all four executables. Their sizes and SHA-256
+hashes match the prior candidates byte-for-byte:
 
-The verifier checked PE32/i386 or PE32+/AMD64, GUI subsystem, OS and subsystem
-versions, entry point, stack reserve, static imports, runtime dependencies,
-edition-specific strings, and resources. Only `KERNEL32.dll` and `USER32.dll`
-are statically imported. No CRT or managed runtime is imported. Full contains
-the custom icon resource; Lite has no resource section and no `LoadIconA`
-import. Exact values are in `build/release/pe-validation.json`.
+| Target | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Lite x86 | 5,632 | `04101221C8A9BDA04000343BB4ACAD8CB2A95F2E488B7F2FA598669E91FC44B1` |
+| Lite x64 | 6,656 | `95256B6DB1B54A7BA47E192F004E1010521E22A68EAF385AACCFF641E0FA17DF` |
+| Full x86 | 20,992 | `2C1D9249852A16B54C8413480F5515BBBD908AD47932F6242C5317A972CCB549` |
+| Full x64 | 23,552 | `2DF079604D8CAA88B364CBC3E3C12B82DC22CABE8554882B61EFB06882547F69` |
 
-`tests/Analyze.ps1` runs Clang static analysis for Lite and Full on x86 and
-x64, then compiles the process-entry structure ABI assertions and checks that
-both-disabled and both-enabled edition flags are rejected.
+The verifier checked PE32/i386 or PE32+/AMD64, GUI subsystem and legacy
+version fields, entry point, stack reserve, static imports, runtime
+dependencies, edition strings, and resource contents. Lite has no resource
+section; Full contains its icon. Only KERNEL32.dll and USER32.dll are
+statically imported.
 
-## Runtime smoke suite
+## CTest and wrapper checks
 
-`tests/Smoke.ps1 -BuildDirectory .\build\release` passed on the Windows 11
-host. The suite uses real executable processes and native windows. It covered:
+`ctest --preset windows-ci --parallel 1` passed all four tests: PE validation,
+Clang static analysis, Windows smoke, and restore retry. Total test time was
+93.82 seconds on the final module layout; the smoke suite took 78.54 seconds.
+Restore retry injected three failures, accepted a second
+cancellation while retrying, and confirmed cleanup and owner release.
 
-- Full CLI help, x86 CLI startup, CLI status, argument/exit-code validation,
-  invalid PID, and missing process name.
-- Full CLI activation, status, cancellation, system-only mode, and AC-aware
-  activation on the host's current power source.
-- PID termination and process-name monitoring with multiple matching
-  processes, including Full x86.
-- Lite x86/x64 and Full x86/x64 window launch, toggle, resize, minimize,
-  restore, and normal close.
-- Full tray enable/disable path; Lite/Lite, Full/Full, and mixed Lite/Full
-  pairs were checked for status broadcast, forwarded toggles, and late-join
-  status sync; and the one-minute monotonic timed expiration.
+The compatibility wrapper also passed a Lite x64 build and PE check, plus a
+Full x64 restore-test build and recovery run. A Lite-only CMake configuration
+also built and verified x86 and x64 with `llvm-rc` unavailable. The final
+`tests/Package.ps1` run packages all four CMake-built executables as portable
+ZIPs, extracts them, and confirms round-trip executable hashes.
 
-The run report is generated at
-`build/release/test-output/smoke-report.json`. The tests verify API calls and
-application state transitions. Cross-instance GUI coordination uses a
-session-local mutex and window messages; the tested build creates no extra
-worker thread or polling timer for it. The tests do not observe actual display sleep,
-automatic system sleep, explicit user sleep, shutdown, or a physical AC
-transition. Native operating-system restore failure, legacy fallback
-restoration, and shutdown restoration remain untested.
+The Windows smoke suite checked Full CLI help, status and cancellation,
+system-only and AC-aware requests, PID/name process waits, all four GUI
+launch/toggle/resize/minimize/restore/close flows, Full tray enable/disable,
+Lite/Lite, Full/Full and mixed Lite/Full shared status, forwarded toggles,
+late-join synchronization, and one-minute expiration.
 
-## Deterministic restore-retry test
+## Performance and limits
 
-`build.ps1 -Edition Full -Architecture x64 -TestRestoreFailures
--OutputDirectory build\restore-test` builds a separate test-only executable.
-The compile-time hook defaults off and is absent from the four release
-candidates. `tests/RestoreRetry.ps1` injects three failed restoration results,
-sends another `--off` while retrying, and checks that the owner eventually
-exits successfully and `--status` reports no active request. The test passed
-on the same Windows 11 host; its report is
-`build/restore-test/test-output/restore-retry-report.json`.
+The split modules compile into one translation unit. All four release images
+are byte-for-byte unchanged from the preceding candidates, so the split and
+CMake transition add no executable size or runtime code changes. The existing
+Lite measurements remain in [BASELINE.md](BASELINE.md): sampled CPU was 0% at
+one-second resolution, private-byte maxima stayed within Original, and some
+peak working-set readings exceeded the observed Original range. The strict
+Lite memory ceiling remains unverified.
 
-This verifies retry-loop control flow and cleanup after simulated failures.
-It does not force the operating system's real `SetThreadExecutionState` or
-legacy screen-saver API to fail, and it does not replace shutdown or legacy
-runtime testing.
-
-## Memory and packages
-
-The latest ten-trial Original/Lite/Lite-untrimmed comparison is described in
-[BASELINE.md](BASELINE.md); raw data is in
-`build/memory-final5/lite-measurements.json`. Private-byte maxima stayed
-within Original. The x86 Lite peak-working-set maximum was 36,864 B above
-Original and the x64 active working-set maximum was 16,384 B above. CPU was
-0% at one-second sample resolution in idle and active states. The hard memory
-ceiling remains unverified.
-
-`tests/Package.ps1` created four versioned portable ZIP files, extracted each
-one, and confirmed that the executable hash survived the round trip. The
-generated package hashes and executable hashes are recorded in
-`build/packages/release-package.json` and `build/packages/SHA256SUMS.txt`.
-`KeepScreenOn-0.2.0-source.zip` was generated with `git archive` from the
-candidate commit; its contents and commit are recorded in
-`build/packages/source-archive.json`, and its SHA-256 is appended to
-`SHA256SUMS.txt`. These are local artifacts, not published downloads.
-
-## Not run or not established
-
-- No hosted GitHub Actions run has occurred from this checkout.
-- No Windows 95/98/ME/NT 4.0/2000 runtime was available; the PE target is
-  inspected but legacy runtime compatibility is not claimed.
-- Legacy fallback activation/restoration, old-shell tray behavior, actual
-  physical display/system sleep, power-source transitions, and shutdown
-  restoration were not observed.
-- WinGet schema validation and submission were not possible because the local
-  WinGet app-execution alias could not start and no public release URLs exist.
-- GitHub metadata and release publication were not possible because the saved
-  GitHub CLI token is invalid.
+No hosted GitHub Actions run has occurred from this checkout. The workflow is
+configured to install its pinned toolchain, then repeat the CMake build, tests,
+and packaging before publishing a tag whose value matches `VERSION`. No
+release tag has been pushed and no public release has been created here. Legacy Windows runtime and actual
+physical display/sleep/AC behavior remain untested; see
+[COMPATIBILITY.md](COMPATIBILITY.md) and
+[DISTRIBUTION_BLOCKERS.md](DISTRIBUTION_BLOCKERS.md).

@@ -1,28 +1,53 @@
 # Contributing
 
-KeepScreenOn is intentionally a small C and Win32 project. Keep the application in `KeepScreenOn.c` unless a specific technical need makes another source file necessary. Avoid adding runtime dependencies, background work, and persistent state without a concrete benefit.
+KeepScreenOn is a small C and Win32 project. Source responsibilities live in
+`src/core`, `src/lite`, `src/full`, `src/ui`, and `src/app`; `KeepScreenOn.c`
+includes them in one translation unit so size optimization can see the whole
+program. Keep Full-only features behind compile-time edition flags. Avoid
+runtime dependencies, worker threads, polling, and persistent settings unless
+a concrete feature requires them.
 
-## Before opening a pull request
+## Build and verification
 
-1. Read the current implementation and the compatibility notes in [README.md](README.md) and [BASELINE.md](BASELINE.md).
-2. Run `build.ps1` with the installed Clang/LLD and Windows SDK. It builds all four compile-time edition/architecture configurations and checks the resulting PE files.
-3. Run `tests\Smoke.ps1` for modern-host GUI, CLI, process, and timer checks. The timer case waits one minute.
-4. To exercise retry recovery after simulated restoration failures, build the isolated test executable with `build.ps1 -Edition Full -Architecture x64 -TestRestoreFailures -OutputDirectory build\restore-test`, then run `tests\RestoreRetry.ps1 -BuildDirectory build\restore-test`. Do not distribute this test-only executable.
-5. Run the executable on the Windows versions you can access. List the exact version, architecture, compiler, command, and actions tested.
-6. Separate build evidence from runtime evidence. A successful compile or PE inspection does not verify actual sleep behavior or legacy compatibility.
-7. If a change affects memory, measure private bytes and working set separately using the baseline procedure. Do not describe a working-set trim as reduced committed memory.
-8. Update the README, requirements ledger, or changelog when user-visible behavior, evidence, or compatibility claims change.
+Use CMake 3.25 or newer, Ninja, LLVM `clang-cl` and `lld-link`, and a Windows
+10 SDK. Full targets also need `llvm-rc`; a Lite-only build does not. Build
+and run the release checks with:
 
-## Pull requests
+```powershell
+cmake --preset windows-release
+cmake --build --preset windows-release --parallel
+ctest --preset windows-release --parallel 1
+```
 
-- Keep each change focused and explain its user-visible effect.
-- Preserve the CRT-free, native Win32 design when possible.
-- Keep Lite and Full in the same source, with Full-only functionality excluded from Lite at compile time.
-- Document process-name binding as a snapshot of currently running matches; do not imply later launches are discovered.
-- Include compiler warnings and tool output that help reviewers reproduce the result.
-- Note any Windows API that is dynamically resolved and the platforms where it was exercised.
-- Do not claim Windows 95, sleep-prevention, or display behavior based only on PE headers or compilation.
+The `windows-ci` preset includes the isolated restore-retry test executable
+and all four release targets:
+
+```powershell
+cmake --preset windows-ci
+cmake --build --preset windows-ci --parallel
+ctest --preset windows-ci --parallel 1
+```
+
+Do not distribute the restore-test executable. The CI workflow also packages
+the four portable ZIPs, source archive, raw executables, and checksums when a
+tag matches `VERSION`.
+
+## Change guidelines
+
+- Preserve the CRT-free standalone images and the current x86/x64 PE settings.
+- Keep the Lite window centered and keep its 2026 author credit centered.
+- Keep GUI state sharing message-driven; do not add periodic polling.
+- Document process-name binding as a snapshot of currently running matches.
+- Separate compile/PE evidence from runtime evidence. A successful build does
+  not verify actual sleep behavior or legacy Windows compatibility.
+- For memory changes, compare private bytes and working set separately using
+  the procedure in [BASELINE.md](BASELINE.md). Do not describe working-set
+  trimming as reduced committed memory.
+- Update the README, requirements ledger, release notes, or changelog when
+  behavior or verification evidence changes.
 
 ## Reporting an issue
 
-Use the issue templates and include the Windows version, x86 or x64 binary, exact reproduction steps, and whether the application was built locally or downloaded. Report security-sensitive problems using [SECURITY.md](SECURITY.md).
+Include the Windows version, x86 or x64, edition, exact executable, compiler
+if locally built, and reproduction steps. Report security-sensitive problems
+using [SECURITY.md](SECURITY.md).

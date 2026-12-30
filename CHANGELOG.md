@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [1.0.0] – 2026-12-30
 
 - Added compile-time Lite and Full editions from the shared C/Win32 source.
 - Added Full display/system modes, bounded timed operation, AC-aware requests, PID and process-name binding, CLI control, and an optional notification-area icon.
@@ -18,8 +18,11 @@
 - Restored the centered Lite status and the “KeepScreenOn by richie-rich90454 written in 2026” credit line.
 - Coordinated all Lite/Full GUI instances in one Windows session with a shared request owner, message-driven status updates, and forwarded toggles; no worker thread or status polling was added.
 - Switched the four-target build to Clang `-Oz` after it reduced each Full executable by 512 bytes with no Lite size change.
+- Split the implementation into responsibility-based source modules while preserving one optimized translation unit and all four existing executable hashes.
+- Added CMake targets and presets, a CMake-backed PowerShell wrapper, PE/static/runtime/restore-retry CTest coverage, and a tag-triggered release workflow.
+- Pinned the CI toolchain and GitHub Actions to current compatible Windows releases; release bundles include portable ZIPs, raw executables, a source archive, validation data, and SHA-256 checksums.
 
-The Unreleased binaries are local build candidates. Legacy Windows runtime behavior, physical power behavior, hosted CI, and public distribution remain unverified or externally blocked.
+The release notes retain the limits of the available evidence: legacy Windows runtime behavior, actual physical power behavior, and the strict Lite memory ceiling have not been established. Hosted CI runs the same checks before a tag can publish assets.
 
 ## [Initial Release] – 2026-06-20
 

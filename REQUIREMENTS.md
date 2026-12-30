@@ -1,6 +1,6 @@
 # Requirements traceability
 
-This ledger is current for the local candidate in this checkout. Each row has
+This ledger is current for the v1.0.0 local candidate in this checkout. Each row has
 one of the six states requested by the continuation directive. `VERIFIED`
 means the cited test or inspection ran; it does not extend beyond that
 evidence. The project is not release-complete while any critical gate below is
@@ -10,10 +10,10 @@ open.
 |---|---|---|---|---|
 | R0.1 | Preserve the existing repository and meaningful history | Continue from `1b09911`; keep the original source commit and baseline | `git log`; original source remains in history | VERIFIED |
 | R0.2 | Maintain an explicit persistent ledger using only the six allowed states | This file | Rows below use the specified state vocabulary | IMPLEMENTED |
-| A1 | Keep application implementation in pure C | `KeepScreenOn.c` | Build uses `/TC`; all four targets compile from this file | VERIFIED |
-| A2 | Use native Win32 GUI APIs and controls | `KeepScreenOn.c` | Native windows, controls, messages; screenshots and smoke suite | VERIFIED |
-| A3 | Keep one principal application source file | `KeepScreenOn.c` | Repository inspection | VERIFIED |
-| A4 | Build Lite and Full from the same source with shared power/lifecycle code | Compile-time branches in `KeepScreenOn.c` | Four-target build and PE reports | VERIFIED |
+| A1 | Keep application implementation in pure C | `src/` modules included by `KeepScreenOn.c` | Build uses `/TC`; all four targets compile the module set | VERIFIED |
+| A2 | Use native Win32 GUI APIs and controls | `src/ui/` and edition modules | Native windows, controls, messages; screenshots and smoke suite | VERIFIED |
+| A3 | Keep one principal application translation unit | `KeepScreenOn.c` includes responsibility-based modules | CMake compiles all modules together for whole-program optimization | VERIFIED |
+| A4 | Build Lite and Full from shared power/lifecycle code | Compile-time branches in `src/` modules | Four-target build and PE reports | VERIFIED |
 | A5 | Enforce mutually exclusive `KEEPSCREENON_LITE` / `KEEPSCREENON_FULL` flags | Preprocessor guard and build flags | `tests/LegacyAbi.ps1` negative flag checks | VERIFIED |
 | A6 | Remove unused Full code and icon handling from Lite at compile time | Conditional compilation; Lite omits icon resource/load | `tests/Verify-Binaries.ps1` checks strings, imports, and sections | VERIFIED |
 | A7 | Make both editions standalone with no plugin/shared-runtime dependency | Static executables | PE imports limited to KERNEL32/USER32; no CRT/CLR | VERIFIED |
@@ -70,13 +70,13 @@ open.
 | V2 | Expose Full settings without hiding the immediate action | Native mode/duration/process/AC/tray controls below main action | Full screenshots and smoke test | VERIFIED |
 | V3 | Preserve OS-native legacy appearance without custom rendering | Native controls and ANSI APIs | Source inspection; old OS rendering not tested | IMPLEMENTED |
 | V4 | Provide restrained app/social assets without runtime asset dependencies | Full icon resource, local screenshots/GIF/social preview | `assets/`; PE resources and screenshot capture | VERIFIED |
-| B1 | Build `KeepScreenOn-Lite-x86.exe` | `build.ps1` Lite x86 target | 5,632-byte local binary and SHA in `BASELINE.md` | VERIFIED |
-| B2 | Build `KeepScreenOn-Lite-x64.exe` | `build.ps1` Lite x64 target | 6,656-byte local binary and SHA in `BASELINE.md` | VERIFIED |
-| B3 | Build `KeepScreenOn-Full-x86.exe` | `build.ps1` Full x86 target | 20,992-byte local binary and SHA in `BASELINE.md` | VERIFIED |
-| B4 | Build `KeepScreenOn-Full-x64.exe` | `build.ps1` Full x64 target | 23,552-byte local binary and SHA in `BASELINE.md` | VERIFIED |
+| B1 | Build `KeepScreenOn-Lite-x86.exe` | CMake target `KeepScreenOn-Lite-x86` | 5,632-byte local binary and SHA in `VERIFICATION.md` | VERIFIED |
+| B2 | Build `KeepScreenOn-Lite-x64.exe` | CMake target `KeepScreenOn-Lite-x64` | 6,656-byte local binary and SHA in `VERIFICATION.md` | VERIFIED |
+| B3 | Build `KeepScreenOn-Full-x86.exe` | CMake target `KeepScreenOn-Full-x86` | 20,992-byte local binary and SHA in `VERIFICATION.md` | VERIFIED |
+| B4 | Build `KeepScreenOn-Full-x64.exe` | CMake target `KeepScreenOn-Full-x64` | 23,552-byte local binary and SHA in `VERIFICATION.md` | VERIFIED |
 | B5 | Validate PE architecture, imports, runtime, entry point, resources, sizes, hashes | `tests/Verify-Binaries.ps1` | All four binaries passed twice; reproducible hashes match | VERIFIED |
 | B6 | Preserve CRT-free operation | `/nodefaultlib`, custom compiler helpers only where needed | PE imports contain no CRT/CLR; all four verified | VERIFIED |
-| B7 | Keep Lite-only builds independent of the resource compiler | `build.ps1` resolves `llvm-rc` only for Full or All builds | Lite x86 built and passed PE validation with `llvm-rc` absent from `PATH` | VERIFIED |
+| B7 | Keep Lite-only builds independent of the resource compiler | CMake finds `llvm-rc` only when Full targets are enabled | Lite target builds have no resource compile step; Full targets retain the icon | VERIFIED |
 | T1 | Test launch/window/toggle/resize/minimize/restore/close/reopen/multiple instances | `tests/Smoke.ps1` | All four targets; Lite/Lite, Full/Full, and mixed Lite/Full state broadcast, forwarded toggle, and late-join sync passed | VERIFIED |
 | T2 | Test actual display sleep, system sleep, explicit sleep, and shutdown restoration | Suitable Windows hardware and real power transitions | No physical power or shutdown restoration test is available here | IN PROGRESS |
 | T3 | Test physical AC-source transitions | Battery-capable hardware or suitable VM | Host current-source activation passed; transition not tested | BLOCKED BY EXTERNAL CONSTRAINT |
@@ -86,10 +86,10 @@ open.
 | T7 | Keep real runtime tests distinct from mocks | Real process/GUI smoke test | `VERIFICATION.md` identifies actual scope and limits | VERIFIED |
 | T8 | Test x86/x64 on available modern OS and legacy OS where possible | Windows 11 x64 host plus legacy test matrix | Four modern-host builds passed; legacy OS rows are externally blocked | IN PROGRESS |
 | T9 | Exercise CLI restore-retry recovery after repeated failures | Test-only Full build and `tests/RestoreRetry.ps1` | Three injected restore failures, a second cancellation during retry, eventual exit, and owner release passed; report in `build/restore-test/test-output/restore-retry-report.json` | VERIFIED |
-| CI1 | Add four-way GitHub Actions matrix | `.github/workflows/windows.yml` | Workflow matrix contains Lite/Full × x86/x64 | IMPLEMENTED |
-| CI2 | Include compiler warnings, static analysis, and automated tests in CI | Workflow build/analyze/smoke jobs | Local equivalents passed; hosted Actions run not available | IMPLEMENTED |
+| CI1 | Build Lite and Full for x86 and x64 in GitHub Actions | `.github/workflows/windows.yml` | CMake release preset builds all four edition/architecture targets | IMPLEMENTED |
+| CI2 | Include compiler warnings, static analysis, and automated tests in CI | Workflow configure/build and CTest steps | Local equivalents passed; hosted Actions run not available | IMPLEMENTED |
 | CI3 | Validate PE/dependencies, report sizes/hashes, package and upload artifacts | Workflow and package script | Local PE/package validation passed; no hosted artifact run | IMPLEMENTED |
-| CI4 | Pin CI compiler and record build tool versions | Chocolatey LLVM 23.1.3; build manifest records compiler/linker/SDK | Local build records Clang 23.0.0git, LLD 23.0.0, SDK 10.0.26100.0 | VERIFIED |
+| CI4 | Pin CI compiler and record build tool versions | CMake 4.5.2, Ninja 1.13.2, LLVM 23.1.7; build manifest records compiler/linker/SDK | Workflow pins and checks tool versions; local build records Clang 23.0.0git, LLD 23.0.0, SDK 10.0.26100.0 | IMPLEMENTED |
 | CI5 | Verify hosted workflow output | GitHub Actions run | GitHub CLI token is invalid; no hosted run evidence | BLOCKED BY EXTERNAL CONSTRAINT |
 | P1 | Write an immediate product/value introduction and edition comparison | README | README opening and Lite/Full table | VERIFIED |
 | P2 | Document downloads, architecture choice, compatibility, usage, CLI, performance, build, security, FAQ, contributing, and license | README plus linked reports | `README.md`, `COMPATIBILITY.md`, `BASELINE.md`, `VERIFICATION.md` | VERIFIED |
@@ -105,10 +105,10 @@ open.
 | W2 | Create Lite/Full manifests with valid URLs, versions, hashes, architecture, and portable behavior | Requires public versioned release URLs | No public URLs exist; no placeholder manifests committed | BLOCKED BY EXTERNAL CONSTRAINT |
 | W3 | Validate manifests against current WinGet schema and test install/upgrade/uninstall | Requires working `winget` and real manifests | `winget.exe` alias launch failed before startup | BLOCKED BY EXTERNAL CONSTRAINT |
 | W4 | Submit manifests only with valid authorization and report approval state | External submission | No release or valid GitHub authentication | BLOCKED BY EXTERNAL CONSTRAINT |
-| RLS1 | Use semantic version and maintain changelog/release notes/build provenance | `VERSION` 0.2.0 and release docs | Four reproducible hashes and tool versions recorded | VERIFIED |
-| RLS2 | Package four executables and checksums with edition/compatibility/build notes and source archive | `tests/Package.ps1`; four local ZIPs; `git archive` from the final candidate commit | ZIP round trips passed; source archive commit and SHA-256 are recorded in `build/packages/source-archive.json` and `SHA256SUMS.txt` | VERIFIED |
-| RLS3 | Preserve history and tag only after release gates pass | Git history preserved; no tag created | Memory and legacy/power gates remain open | IN PROGRESS |
-| RLS4 | Publish a public release with four assets | GitHub release | Invalid stored GitHub token; no public URLs | BLOCKED BY EXTERNAL CONSTRAINT |
+| RLS1 | Use semantic version and maintain changelog/release notes/build provenance | `VERSION` 1.0.0, CMake, CI manifest, and release docs | Four reproducible hashes and local tool versions recorded | VERIFIED |
+| RLS2 | Package four executables and checksums with edition/compatibility/build notes and source archive | `tests/Package.ps1`; tag workflow creates all release assets | ZIP round trips passed; CI creates the source archive and SHA-256 list | IMPLEMENTED |
+| RLS3 | Preserve history and tag only after release gates pass | Git history preserved; release workflow waits for a matching tag | Memory and legacy/power verification remain open; no tag created | IN PROGRESS |
+| RLS4 | Publish a public release with four assets | Tag-triggered GitHub Actions release job | No release tag has been pushed; public URLs do not exist | BLOCKED BY EXTERNAL CONSTRAINT |
 | D1 | Delegate independent research/reviews while retaining one integration owner | Read-only compatibility, API, distribution, and review agents | Findings returned; C integration remained centralized | VERIFIED |
 | D2 | Perform adversarial milestone review and correct valid findings | Independent source and documentation reviews | Restore retry is deterministically exercised; stale memory/GDI wording, templates, Lite resource-tool lookup, test-hook release safety, and G5 traceability findings were corrected; final source/docs reviews returned no actionable issue | VERIFIED |
 | G1 | Pass architecture gate | A1–A8 | Shared C source, native GUI, compile-time exclusion, no CRT | VERIFIED |

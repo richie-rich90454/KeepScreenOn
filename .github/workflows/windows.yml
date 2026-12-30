@@ -1,4 +1,4 @@
-name: Windows build and verification
+name: Windows build, test, and release
 
 on:
   push:
@@ -11,108 +11,163 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CMAKE_VERSION: 4.5.2
+  NINJA_VERSION: 1.13.2
+  # LLVM 23.1.7 is the newest official Windows x64 installer currently published.
+  LLVM_VERSION: 23.1.7
+
 jobs:
-  build:
-    name: ${{ matrix.edition }} / ${{ matrix.architecture }}
+  verify:
+    name: Build all editions and verify
     runs-on: windows-2022
-    strategy:
-      fail-fast: false
-      matrix:
-        edition: [Lite, Full]
-        architecture: [x86, x64]
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Install LLVM
-        shell: pwsh
-        run: choco install llvm --version=23.1.3 --yes --no-progress
-
-      - name: Build and inspect executable
+      - name: Install pinned CMake and Ninja
         shell: pwsh
         run: |
-          $env:Path += ';C:\Program Files\LLVM\bin'
-          .\build.ps1 -Edition '${{ matrix.edition }}' -Architecture '${{ matrix.architecture }}' -OutputDirectory 'build\ci'
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          $stage = Join-Path $PWD 'build\artifact-stage'
-          New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          $name = 'KeepScreenOn-${{ matrix.edition }}-${{ matrix.architecture }}.exe'
-          Copy-Item -LiteralPath (Join-Path 'build\ci' $name) -Destination $stage
-          Copy-Item -LiteralPath 'build\ci\build-manifest.json' -Destination (Join-Path $stage "$name-build.json")
-          Copy-Item -LiteralPath 'build\ci\pe-validation.json' -Destination (Join-Path $stage "$name-pe.json")
+          choco install cmake.install --version=$env:CMAKE_VERSION --yes --no-progress --force
+          if ($LASTEXITCODE -ne 0) { throw 'CMake installation failed.' }
+          choco install ninja --version=$env:NINJA_VERSION --yes --no-progress --force
+          if ($LASTEXITCODE -ne 0) { throw 'Ninja installation failed.' }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value 'C:\Program Files\CMake\bin'
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value 'C:\ProgramData\chocolatey\bin'
 
-      - uses: actions/upload-artifact@v4
+      - name: Install and verify LLVM for Windows x64
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP "LLVM-$env:LLVM_VERSION-win64.msi"
+          $uri = "https://github.com/llvm/llvm-project/releases/download/llvmorg-$env:LLVM_VERSION/LLVM-$env:LLVM_VERSION-win64.msi"
+          Invoke-WebRequest -Uri $uri -OutFile $installer
+          gh attestation verify --repo llvm/llvm-project $installer
+          if ($LASTEXITCODE -ne 0) { throw 'LLVM release attestation verification failed.' }
+          $install = Start-Process -FilePath msiexec.exe `
+            -ArgumentList @('/i', $installer, '/qn', '/norestart') `
+            -Wait -PassThru -WindowStyle Hidden
+          if ($install.ExitCode -notin @(0, 3010)) { throw "LLVM installation failed with exit code $($install.ExitCode)." }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value 'C:\Program Files\LLVM\bin'
+
+      - name: Check toolchain versions
+        shell: pwsh
+        run: |
+          cmake --version
+          ninja --version
+          clang-cl --version
+          lld-link --version
+          Get-Command llvm-rc | Select-Object -ExpandProperty Source
+          if ((cmake --version | Select-Object -First 1) -notmatch [regex]::Escape($env:CMAKE_VERSION)) { throw 'Unexpected CMake version.' }
+          if ((ninja --version) -ne $env:NINJA_VERSION) { throw 'Unexpected Ninja version.' }
+          if ((clang-cl --version | Select-Object -First 1) -notmatch [regex]::Escape($env:LLVM_VERSION)) { throw 'Unexpected LLVM version.' }
+
+      - name: Configure
+        run: cmake --preset windows-ci
+
+      - name: Build release and restore-test executables
+        run: cmake --build --preset windows-ci --parallel
+
+      - name: Run PE, static-analysis, runtime, and restore-retry checks
+        run: ctest --preset windows-ci --parallel 1
+
+      - name: Package v1.0.0 release bundle
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw -LiteralPath VERSION).Trim()
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match VERSION v$version."
+          }
+          $packageRoot = Join-Path $PWD 'build\packages'
+          .\tests\Package.ps1 -BuildDirectory 'build\ci' -OutputDirectory $packageRoot -Version $version
+          if ($LASTEXITCODE -ne 0) { throw 'Portable package validation failed.' }
+          $sourceArchive = Join-Path $packageRoot "KeepScreenOn-v$version-source.zip"
+          git archive --format=zip "--prefix=KeepScreenOn-v$version/" "--output=$sourceArchive" HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Source archive creation failed.' }
+          Get-ChildItem -LiteralPath 'build\ci' -Filter '*.exe' -File | Copy-Item -Destination $packageRoot
+          Copy-Item -LiteralPath 'build\ci\pe-validation.json' -Destination $packageRoot
+          Copy-Item -LiteralPath 'RELEASE_NOTES.md' -Destination $packageRoot
+          $toolchain = @{
+            Version = $version
+            Commit = $env:GITHUB_SHA
+            Workflow = $env:GITHUB_WORKFLOW
+            Runner = $env:ImageOS
+            WindowsSdk = (Get-ChildItem -LiteralPath (Join-Path ([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) 'Windows Kits\10\Include') -Directory |
+              Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
+              Sort-Object { [version]$_.Name } -Descending |
+              Select-Object -First 1 -ExpandProperty Name)
+            CMake = (& cmake --version | Select-Object -First 1)
+            Ninja = (& ninja --version)
+            Clang = (& clang-cl --version | Select-Object -First 1)
+            Linker = (& lld-link --version | Select-Object -First 1)
+          }
+          $toolchain | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 -LiteralPath (Join-Path $packageRoot 'release-build-manifest.json')
+          $checksumPath = Join-Path $packageRoot 'SHA256SUMS.txt'
+          $checksumLines = foreach ($file in Get-ChildItem -LiteralPath $packageRoot -File | Where-Object Name -ne 'SHA256SUMS.txt') {
+            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file.FullName).Hash
+            "$hash  $($file.Name)"
+          }
+          $checksumLines | Set-Content -Encoding ascii -LiteralPath $checksumPath
+
+      - name: Save verification reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: KeepScreenOn-${{ matrix.edition }}-${{ matrix.architecture }}
-          path: build/artifact-stage/*
+          name: KeepScreenOn-${{ github.sha }}-verification
+          path: |
+            build/ci/pe-validation.json
+            build/ci/test-output/smoke-report.json
+            build/restore-test/test-output/restore-retry-report.json
+            build/packages/release-build-manifest.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload release bundle
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: KeepScreenOn-${{ github.ref_name }}-release-bundle
+          path: build/packages/*
           if-no-files-found: error
           retention-days: 14
 
-  static-analysis:
-    name: Clang static analysis
+  release:
+    name: Publish GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: verify
     runs-on: windows-2022
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
-      - name: Install LLVM
-        shell: pwsh
-        run: choco install llvm --version=23.1.3 --yes --no-progress
-      - name: Analyze all editions and architectures
-        shell: pwsh
-        run: |
-          $env:Path += ';C:\Program Files\LLVM\bin'
-          .\tests\Analyze.ps1
-
-  verify-and-package:
-    name: Runtime tests and package validation
-    needs: [build, static-analysis]
-    runs-on: windows-2022
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install LLVM
-        shell: pwsh
-        run: choco install llvm --version=23.1.3 --yes --no-progress
-
-      - uses: actions/download-artifact@v4
+      - name: Check out release notes
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: build/release
-          merge-multiple: true
+          persist-credentials: false
 
-      - name: Validate all four binaries
-        shell: pwsh
-        run: |
-          $env:Path += ';C:\Program Files\LLVM\bin'
-          .\tests\Verify-Binaries.ps1 -BuildDirectory '.\build\release'
-
-      - name: Run Windows smoke suite
-        shell: pwsh
-        run: |
-          $env:Path += ';C:\Program Files\LLVM\bin'
-          .\tests\Smoke.ps1 -BuildDirectory '.\build\release'
-
-      - name: Build restore-failure test executable
-        shell: pwsh
-        run: |
-          $env:Path += ';C:\Program Files\LLVM\bin'
-          .\build.ps1 -Edition Full -Architecture x64 -TestRestoreFailures -OutputDirectory 'build\restore-test'
-
-      - name: Verify restore retry recovery
-        shell: pwsh
-        run: .\tests\RestoreRetry.ps1 -BuildDirectory '.\build\restore-test'
-
-      - name: Package and verify release archives
-        shell: pwsh
-        run: |
-          $env:Path += ';C:\Program Files\LLVM\bin'
-          .\tests\Package.ps1 -BuildDirectory '.\build\release'
-
-      - uses: actions/upload-artifact@v4
+      - name: Download verified release bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: KeepScreenOn-verified-packages
-          path: |
-            build/packages/*.zip
-            build/packages/*.json
-            build/packages/SHA256SUMS.txt
-            build/release/pe-validation.json
-            build/release/test-output/smoke-report.json
-          if-no-files-found: error
-          retention-days: 30
+          name: KeepScreenOn-${{ github.ref_name }}-release-bundle
+          path: build/release-bundle
+
+      - name: Publish release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content -Raw -LiteralPath VERSION).Trim()
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Release tag does not match VERSION v$version." }
+          $assets = @(Get-ChildItem -LiteralPath 'build\release-bundle' -File | ForEach-Object FullName)
+          if ($assets.Count -lt 10) { throw "Release bundle is incomplete: found $($assets.Count) files." }
+          gh release create $env:GITHUB_REF_NAME `
+            --verify-tag `
+            --title "KeepScreenOn $env:GITHUB_REF_NAME" `
+            --notes-file 'build\release-bundle\RELEASE_NOTES.md' `
+            @assets
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub release creation failed.' }

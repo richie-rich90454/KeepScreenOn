@@ -1,6 +1,6 @@
 # KeepScreenOn
 
-**Keep a Windows display and system awake for as long as you choose.** KeepScreenOn is a portable, native Win32 utility built from one C source file. Lite keeps the original one-button workflow; Full adds power modes, durations, process-bound operation, a command-line interface, and an optional tray icon.
+**Keep a Windows display and system awake for as long as you choose.** KeepScreenOn is a portable, native Win32 utility written in C and split into small source modules. Lite keeps the original one-button workflow; Full adds power modes, durations, process-bound operation, a command-line interface, and an optional tray icon.
 
 There is no installer, service, network access, telemetry, or power-plan change. The app makes a temporary execution-state request while it runs and releases it when the request ends.
 
@@ -37,7 +37,7 @@ The short demonstration shows the Lite action switching between Off and On:
 
 ## Why a dedicated utility
 
-[Microsoft PowerToys Awake](https://learn.microsoft.com/windows/powertoys/awake) is an established option with a settings interface, tray behavior, and command-line controls. KeepScreenOn is for people who want a separate portable executable: Lite keeps one action, while Full adds process-bound requests and can be launched without opening the GUI. Both editions are native Win32 programs built from one C source file.
+[Microsoft PowerToys Awake](https://learn.microsoft.com/windows/powertoys/awake) is an established option with a settings interface, tray behavior, and command-line controls. KeepScreenOn is for people who want a separate portable executable: Lite keeps one action, while Full adds process-bound requests and can be launched without opening the GUI. The source modules compile together as one optimized C translation unit.
 
 ## Downloads
 
@@ -95,10 +95,11 @@ Use `--help` for the full option synopsis. Invalid syntax and target-process fai
 
 ## Build
 
-Requirements: PowerShell, LLVM `clang-cl` and `lld-link`, and a Windows 10 SDK. The build uses Clang `-Oz` to keep the standalone images small. Building Full or all four binaries also requires LLVM `llvm-rc`; Lite-only builds do not. Build all four standalone binaries and inspect their PE headers, imports, dependencies, and edition-specific strings:
+Requirements: CMake 3.25 or newer, Ninja, LLVM `clang-cl` and `lld-link`, and a Windows 10 SDK. Full builds also need `llvm-rc`; Lite-only builds do not. The release configuration uses Clang `-Oz` and no CRT. Build the four standalone binaries:
 
 ```powershell
-.\build.ps1
+cmake --preset windows-release
+cmake --build --preset windows-release --parallel
 ```
 
 The outputs are written to `build/release/`:
@@ -108,22 +109,26 @@ The outputs are written to `build/release/`:
 - `KeepScreenOn-Full-x86.exe`
 - `KeepScreenOn-Full-x64.exe`
 
-Build one configuration with `-Edition Lite|Full` and `-Architecture x86|x64`. The script records tool versions, SDK version, file sizes, and SHA-256 hashes. It uses compile-time `KEEPSCREENON_LITE` / `KEEPSCREENON_FULL` flags and validates the resulting files.
-
-Run static analysis, binary inspection, and the Windows smoke suite (including a one-minute expiry check) with:
+The configure and build presets are also available in CMake GUI and IDE integrations. `build.ps1` remains as a compatibility wrapper for building selected targets and validating their PE files:
 
 ```powershell
-.\tests\Smoke.ps1
-.\tests\Verify-Binaries.ps1 -BuildDirectory .\build\release
-.\tests\Analyze.ps1
+.\build.ps1 -Edition Full -Architecture x64
+```
+
+Run PE validation, Clang static analysis, and the Windows smoke suite (including a one-minute expiry check) with:
+
+```powershell
+ctest --preset windows-release --parallel 1
 .\tests\Package.ps1 -BuildDirectory .\build\release
 ```
+
+The `windows-ci` preset also builds and tests the isolated restore-retry executable. GitHub Actions runs the checks on pushes and pull requests. Pushing a tag that matches `VERSION` builds, validates, packages, and publishes the release assets automatically.
 
 Compilation and static PE inspection do not replace tests of real display sleep, system sleep, AC transitions, or older operating systems.
 
 ## Architecture
 
-The application remains in `KeepScreenOn.c`, written in C and implemented directly with Win32 windows, controls, and messages, with no custom GDI rendering. Lite and Full share the same power-request and lifecycle code; Full-only controls, command-line parsing, process monitoring, power-source handling, and tray support are removed from Lite at compile time.
+The implementation is organized in `src/core`, `src/lite`, `src/full`, `src/ui`, and `src/app`. `KeepScreenOn.c` includes those modules in one translation unit so Clang can optimize across module boundaries. The release targets preserve the existing executable hashes and runtime behavior. Lite and Full share power-request and lifecycle code; Full-only controls, command-line parsing, process monitoring, power-source handling, and tray support are removed from Lite at compile time.
 
 Both editions are CRT-free. Their current static imports are KERNEL32.dll and USER32.dll. Full resolves `SetThreadExecutionState`, power status, Toolhelp process enumeration, and `Shell_NotifyIconA` dynamically where optional API availability matters. A session-local mutex elects one GUI request owner; native window messages forward toggles and share status without a polling timer or worker thread. Each x86 build targets PE32/i386, GUI subsystem 4.0; x64 targets PE32+/AMD64, GUI subsystem 5.2. The x86 executable’s image settings do not prove compatibility with Windows 95.
 
@@ -177,7 +182,7 @@ For security reports, see [SECURITY.md](SECURITY.md). Please include the exact e
 
 ## Contributing
 
-Keep application changes in the single C source unless a concrete technical need calls for supporting infrastructure. Preserve the native Win32 and no-runtime-dependency design. Run the build, binary verifier, and smoke suite, and state exactly which OS and power behavior you tested. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Keep application code in the small source modules under `src/` and preserve the single-translation-unit optimized build. Maintain the native Win32 and no-runtime-dependency design. Run the CMake build and checks, and state exactly which OS and power behavior you tested. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

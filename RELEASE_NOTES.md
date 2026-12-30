@@ -1,61 +1,41 @@
-# KeepScreenOn 0.2.0 — local candidate, not published
+# KeepScreenOn 1.0.0
 
-This is the first complete dual-edition engineering candidate. It has not been
-tagged or published as a release because the strict Lite memory ceiling and
-legacy/power behavior gates remain open.
+KeepScreenOn 1.0.0 provides four portable, standalone Windows executables:
+Lite and Full for x86 and x64. The program is written in C and Win32, uses no
+CRT or installer, and stores no persistent settings.
 
-## Included
+## Editions
 
-- Four standalone CRT-free x86/x64 Lite and Full executables built from one
-  C/Win32 source file.
-- Lite immediate activation, normal restoration, and the limited legacy
-  screen-saver fallback, with centered status and the original 2026 author
-  credit.
-- Full display/system modes, indefinite and timed operation, custom duration,
-  AC-aware requests, PID and process-name binding, CLI status/cancellation,
-  and optional tray support.
-- Shared On/Off request state across Lite and Full GUI windows in one Windows
-  session. Window messages forward toggles and status changes without a
-  worker thread or periodic polling.
-- The build uses Clang `-Oz`; this reduced the Full images by 512 bytes each
-  while the Lite image sizes stayed unchanged.
-- A shared build script, compile-time feature exclusion, PE/import/resource
-  validation, Clang analysis, ANSI process-structure ABI checks, and Windows
-  GUI/CLI smoke coverage.
-- Native icon asset, social preview, verified app-state screenshots, and a
-  short Off/On demonstration GIF.
-- Compatibility, security, measurement, and distribution-blocker
-  documentation.
+- Lite provides a centered one-button interface, centered On/Off status, and
+  the credit “KeepScreenOn by richie-rich90454 written in 2026.”
+- Full adds display/system modes, indefinite and timed operation, AC-aware
+  requests, PID and process-name binding, CLI activation/status/cancellation,
+  and an optional notification-area icon.
+- Lite and Full windows share request ownership and status within a Windows
+  session. Updates and forwarded toggles use window messages, with no polling
+  timer or worker thread.
 
-## Verification record
+## Build and verification
 
-- All four local candidates built and passed PE/import/string/resource checks.
-- Clang static analysis passed for both editions and architectures.
-- The Windows 11 x64 smoke suite passed CLI validation, status/cancellation,
-  system-only and AC-aware requests, PID/name process waits, the one-minute
-  timeout, all four GUI launches/toggles/resizes/minimize/restore/close flows,
-  optional tray enable/disable, same-edition and mixed-edition shared-state
-  checks, forwarded toggles, late-join status sync, and timed expiry.
-- The ten-trial Lite comparison and exact hashes are recorded in
-  [BASELINE.md](BASELINE.md). Private-byte maxima stayed within Original. The
-  x86 peak-working-set maximum and x64 active working-set maximum exceed the
-  observed Original range, so the strict Lite memory ceiling remains
-  unverified.
-- Four portable executable ZIPs and a source ZIP from the candidate commit are
-  available as local artifacts under `build/packages/`; checksums are in
-  `SHA256SUMS.txt`.
+The CMake build creates all four edition/architecture targets, keeps the
+legacy PE metadata and CRT-free imports, and embeds the icon only in Full.
+Release executables are built with Clang `-Oz`. The source is divided into
+responsibility-based modules and compiled as one translation unit to preserve
+whole-program optimization and the existing executable output.
 
-## Open release gates
+The Windows CI workflow builds and checks PE headers, imports, resources,
+edition strings, static analysis, GUI/CLI smoke behavior, shared-state
+synchronization, timed expiration, and restore retry recovery. A `v1.0.0` tag
+publishes the portable archives, executables, source archive, validation
+reports, and SHA-256 checksums after those jobs pass.
 
-- Windows 95/98/ME/NT 4.0/2000 runtime and legacy fallback tests have not been
-  run; no compatible VM/emulator is available here.
-- Actual display timeout, automatic system sleep, explicit user sleep,
-  shutdown, and physical AC transition behavior were not tested.
-- The hosted GitHub Actions workflow has not run from this checkout.
-- Public GitHub metadata, releases, and WinGet submissions are blocked by an
-  invalid stored GitHub CLI token and a WinGet alias that cannot start in this
-  environment. No public URLs or package identifiers have been asserted.
+## Compatibility limits
 
-See [COMPATIBILITY.md](COMPATIBILITY.md) and
-[DISTRIBUTION_BLOCKERS.md](DISTRIBUTION_BLOCKERS.md) for exact evidence and
-remaining steps.
+The x86 image targets PE subsystem 4.0 and i386 instructions, but legacy
+Windows 95/98/ME/NT 4.0/2000 runtime behavior has not been verified. The
+Windows 11 smoke tests do not verify actual display timeout, automatic sleep,
+explicit user sleep, shutdown restoration, or a physical AC transition. The
+strict Lite memory ceiling also remains unverified because some measured peak
+working-set values exceeded the observed Original range. See
+[COMPATIBILITY.md](COMPATIBILITY.md) and [BASELINE.md](BASELINE.md) for the
+measured limits.
