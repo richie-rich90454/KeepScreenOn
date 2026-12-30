@@ -1,8 +1,9 @@
 # Distribution blockers and repository setup
 
-The source, four local builds, test evidence, and portable ZIP packages can be
-prepared in this checkout. Publishing them requires external access that is
-currently unavailable.
+The source, four local builds, test evidence, portable ZIP packages, and a
+source archive from the candidate commit recorded in `source-archive.json` are
+prepared in this checkout. Publishing
+them requires external access that is currently unavailable.
 
 ## GitHub release and repository metadata
 

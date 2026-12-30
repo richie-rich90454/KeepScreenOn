@@ -33,6 +33,9 @@ legacy/power behavior gates remain open.
   [BASELINE.md](BASELINE.md); the hard private-memory ceiling is still
   unverified because a few maximum private counters exceed the original
   observed maximum by 4–8 KiB.
+- Four portable executable ZIPs and a source ZIP from the candidate commit are
+  available as local artifacts under `build/packages/`; checksums are in
+  `SHA256SUMS.txt`.
 
 ## Open release gates
 

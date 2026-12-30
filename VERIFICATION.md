@@ -77,6 +77,10 @@ range by 4–8 KiB.
 one, and confirmed that the executable hash survived the round trip. The
 generated package hashes and executable hashes are recorded in
 `build/packages/release-package.json` and `build/packages/SHA256SUMS.txt`.
+`KeepScreenOn-0.2.0-source.zip` was generated with `git archive` from the
+candidate commit; its contents and commit are recorded in
+`build/packages/source-archive.json`, and its SHA-256 is appended to
+`SHA256SUMS.txt`. These are local artifacts, not published downloads.
 
 ## Not run or not established
 

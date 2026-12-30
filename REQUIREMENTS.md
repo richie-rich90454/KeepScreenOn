@@ -106,7 +106,7 @@ open.
 | W3 | Validate manifests against current WinGet schema and test install/upgrade/uninstall | Requires working `winget` and real manifests | `winget.exe` alias launch failed before startup | BLOCKED BY EXTERNAL CONSTRAINT |
 | W4 | Submit manifests only with valid authorization and report approval state | External submission | No release or valid GitHub authentication | BLOCKED BY EXTERNAL CONSTRAINT |
 | RLS1 | Use semantic version and maintain changelog/release notes/build provenance | `VERSION` 0.2.0 and release docs | Four reproducible hashes and tool versions recorded | VERIFIED |
-| RLS2 | Package four executables and checksums with edition/compatibility/build notes | `tests/Package.ps1`; local ZIPs and SHA list | ZIP round trips and hashes passed; no source archive produced yet | IN PROGRESS |
+| RLS2 | Package four executables and checksums with edition/compatibility/build notes and source archive | `tests/Package.ps1`; four local ZIPs; `git archive` from the final candidate commit | ZIP round trips passed; source archive commit and SHA-256 are recorded in `build/packages/source-archive.json` and `SHA256SUMS.txt` | VERIFIED |
 | RLS3 | Preserve history and tag only after release gates pass | Git history preserved; no tag created | Memory and legacy/power gates remain open | IN PROGRESS |
 | RLS4 | Publish a public release with four assets | GitHub release | Invalid stored GitHub token; no public URLs | BLOCKED BY EXTERNAL CONSTRAINT |
 | D1 | Delegate independent research/reviews while retaining one integration owner | Read-only compatibility, API, distribution, and review agents | Findings returned; C integration remained centralized | VERIFIED |
