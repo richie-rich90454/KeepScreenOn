@@ -5,16 +5,20 @@ KeepScreenOn is intentionally a small C and Win32 project. Keep the application 
 ## Before opening a pull request
 
 1. Read the current implementation and the compatibility notes in [README.md](README.md) and [BASELINE.md](BASELINE.md).
-2. Run `build.ps1` with the installed Clang/LLD and Windows SDK. The script builds x86 and x64 candidates; Windows 95 runtime compatibility is not verified.
-3. Run the executable on the Windows versions you can access. List the exact version, architecture, compiler, command, and actions tested.
-4. Separate build evidence from runtime evidence. A successful compile does not verify power behavior or legacy compatibility.
-5. If a change affects memory, measure private bytes and working set separately using the baseline procedure. Do not describe a working-set trim as reduced committed memory.
-6. Update the README or changelog when user-visible behavior or compatibility claims change.
+2. Run `build.ps1` with the installed Clang/LLD and Windows SDK. It builds all four compile-time edition/architecture configurations and checks the resulting PE files.
+3. Run `tests\Smoke.ps1` for modern-host GUI, CLI, process, and timer checks. The timer case waits one minute.
+4. To exercise retry recovery after simulated restoration failures, build the isolated test executable with `build.ps1 -Edition Full -Architecture x64 -TestRestoreFailures -OutputDirectory build\restore-test`, then run `tests\RestoreRetry.ps1 -BuildDirectory build\restore-test`. Do not distribute this test-only executable.
+5. Run the executable on the Windows versions you can access. List the exact version, architecture, compiler, command, and actions tested.
+6. Separate build evidence from runtime evidence. A successful compile or PE inspection does not verify actual sleep behavior or legacy compatibility.
+7. If a change affects memory, measure private bytes and working set separately using the baseline procedure. Do not describe a working-set trim as reduced committed memory.
+8. Update the README, requirements ledger, or changelog when user-visible behavior, evidence, or compatibility claims change.
 
 ## Pull requests
 
 - Keep each change focused and explain its user-visible effect.
 - Preserve the CRT-free, native Win32 design when possible.
+- Keep Lite and Full in the same source, with Full-only functionality excluded from Lite at compile time.
+- Document process-name binding as a snapshot of currently running matches; do not imply later launches are discovered.
 - Include compiler warnings and tool output that help reviewers reproduce the result.
 - Note any Windows API that is dynamically resolved and the platforms where it was exercised.
 - Do not claim Windows 95, sleep-prevention, or display behavior based only on PE headers or compilation.

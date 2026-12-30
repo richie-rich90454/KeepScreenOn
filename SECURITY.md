@@ -28,12 +28,16 @@ two weeks.
 
 ## Scope
 
-The current source is a local GUI utility. It contains no network calls,
-telemetry, account handling, or persistent configuration. It does not request
-elevation or modify a power plan.
+The source is a local GUI and command-line utility. It contains no network
+calls, telemetry, account handling, or persistent configuration. Full uses
+named synchronization objects only while a CLI request runs so another Full
+CLI invocation can query or cancel that request. It does not request elevation
+or modify a power plan.
 
 On systems that use the legacy fallback, the application changes the
 screen-saver active setting while enabled and attempts to restore its previous
 value on normal deactivation or close. Forced termination can bypass that
-restoration. The fallback does not guarantee system-sleep prevention. These
-limitations are documented in the README and baseline report.
+restoration. The fallback does not guarantee system-sleep prevention. Process
+monitoring opens synchronization handles to selected processes and does not
+read process memory. These limits are documented in the README and baseline
+report.

@@ -50,6 +50,10 @@ The installed i686 MinGW-w64 GCC 16.2.0 identifies as `i686-w64-mingw32`, but bo
 
 ## First source refinement: reproducible Lite candidates
 
+The comparison in this section documents the first source refinement and is
+kept as historical evidence. The final shared-source candidates and the latest
+matched comparison are recorded below.
+
 `build.ps1` builds both architectures with Clang 23.0.0, LLD 23.0.0, and the installed Windows SDK. It uses `/Brepro`; two consecutive runs produced identical hashes.
 
 | Artifact | Size | SHA-256 | PE details |
@@ -80,3 +84,84 @@ The refined candidate's private-byte and working-set ranges include noisy runs a
 - Windows 95 compatibility, legacy power behavior, modern display sleep behavior, and Windows 98/ME/NT 4.0 compatibility have not been runtime-tested.
 
 These findings are the starting point for the Lite memory ceiling. They do not establish that the current binaries satisfy that ceiling on other Windows versions or hardware.
+
+## Final dual-edition candidate and matched Lite comparison
+
+The final local candidate set was built on the same Windows 11 x64 host from
+the current source using Clang 23.0.0git, LLD 23.0.0, and Windows SDK
+10.0.26100.0. The current Lite build omits the icon resource and does not call
+`LoadIconA`; Full includes the custom resource and tray icon. This brought Lite
+back to the original's measured GDI count. The Lite screenshots use the OS
+default window icon.
+
+`tests/Measure-Lite.ps1` interleaved five runs of each Original, Lite, and
+Lite-untrimmed x86/x64 binary. Each run started minimized, settled two
+seconds, sampled twice one second apart in idle and active states, checked
+On/Off status, then closed normally. Table entries show the median of the
+five trial-level medians and the min–max range. CPU is normalized to logical
+processors. Raw samples and paired results are in the generated
+`build/memory-final3/lite-measurements.json` report.
+
+### x86 measurements
+
+| Metric | Original idle | Lite idle | Original active | Lite active |
+|---|---:|---:|---:|---:|
+| Private bytes | 1,470,464 [1,462,272–1,540,096] | 1,466,368 [1,454,080–1,540,096] | 1,470,464 [1,462,272–1,540,096] | 1,466,368 [1,454,080–1,540,096] |
+| Working set | 2,596,864 [2,592,768–2,625,536] | 2,592,768 [2,584,576–2,613,248] | 2,625,536 [2,621,440–2,654,208] | 2,621,440 [2,613,248–2,641,920] |
+| Peak private | 1,495,040 [1,490,944–1,568,768] | 1,495,040 [1,462,272–1,572,864] | 1,495,040 [1,490,944–1,568,768] | 1,495,040 [1,462,272–1,572,864] |
+| Peak working set | 8,368,128 [8,351,744–8,413,184] | 8,364,032 [8,355,840–8,413,184] | 8,368,128 [8,351,744–8,413,184] | 8,364,032 [8,355,840–8,413,184] |
+| CPU percent | 0 [0–0] | 0 [0–0] | 0 [0–0] | 0 [0–0] |
+| Threads | 3 [3–4] | 3 [3–4] | 3 [3–4] | 3 [3–4] |
+| Handles | 102 [102–102] | 102 [102–102] | 102 [102–102] | 102 [102–102] |
+| GDI objects | 6 [6–6] | 6 [6–6] | 6 [6–6] | 6 [6–6] |
+| USER objects | 4 [4–4] | 3 [3–3] | 4 [4–4] | 3 [3–3] |
+
+### x64 measurements
+
+| Metric | Original idle | Lite idle | Original active | Lite active |
+|---|---:|---:|---:|---:|
+| Private bytes | 1,269,760 [1,261,568–1,282,048] | 1,269,760 [1,265,664–1,290,240] | 1,269,760 [1,261,568–1,282,048] | 1,269,760 [1,265,664–1,290,240] |
+| Working set | 2,437,120 [2,433,024–2,437,120] | 2,428,928 [2,424,832–2,433,024] | 2,461,696 [2,457,600–2,461,696] | 2,449,408 [2,445,312–2,453,504] |
+| Peak private | 1,298,432 [1,290,240–1,310,720] | 1,298,432 [1,290,240–1,318,912] | 1,298,432 [1,290,240–1,310,720] | 1,298,432 [1,290,240–1,318,912] |
+| Peak working set | 7,569,408 [7,548,928–7,581,696] | 7,548,928 [7,540,736–7,557,120] | 7,569,408 [7,548,928–7,581,696] | 7,548,928 [7,540,736–7,557,120] |
+| CPU percent | 0 [0–0] | 0 [0–0] | 0 [0–0] | 0 [0–0] |
+| Threads | 3 [3–4] | 3 [3–4] | 3 [3–4] | 3 [3–4] |
+| Handles | 85 [85–85] | 85 [85–85] | 85 [85–85] | 85 [85–85] |
+| GDI objects | 6 [6–6] | 6 [6–6] | 6 [6–6] | 6 [6–6] |
+| USER objects | 4 [4–4] | 3 [3–3] | 4 [4–4] | 3 [3–3] |
+
+### Working-set trim trade-off and ceiling status
+
+| Architecture / state | Trimmed Lite working set | Untrimmed Lite working set |
+|---|---:|---:|
+| x86 idle | 2,592,768 [2,584,576–2,613,248] B | 8,646,656 [8,622,080–8,654,848] B |
+| x86 active | 2,621,440 [2,613,248–2,641,920] B | 8,654,848 [8,630,272–8,663,040] B |
+| x64 idle | 2,428,928 [2,424,832–2,433,024] B | 7,892,992 [7,884,800–7,905,280] B |
+| x64 active | 2,449,408 [2,445,312–2,453,504] B | 7,901,184 [7,892,992–7,913,472] B |
+
+The trim lowers steady resident working set by about 6.0 MiB on x86 and 5.5 MiB
+on x64 in this host comparison. Private-byte ranges overlap substantially
+between trimmed and untrimmed builds, so the trim is not a committed-memory
+optimization. CPU samples were 0% at this resolution for both variants.
+
+The strict ceiling still does **not** pass. The x64 Lite private-byte maximum
+exceeded the original observed maximum by 8 KiB; peak-private exceeded it by
+8 KiB on x64 and 4 KiB on x86. Peak working-set maximum did not exceed the
+original range, and the medians were at or below the original medians. Raw
+paired data shows the x64 private/peak-private difference concentrated in two
+trials; those observations are retained, not discarded. The remaining small
+private-counter differences need further investigation before marking the
+memory requirement verified.
+
+## Final local binary provenance
+
+These files remain local build candidates in `build/release/`; they are not a
+published release. `build/release/pe-validation.json` records the checked PE
+fields, imports, sections, sizes, and hashes.
+
+| Artifact | Size | SHA-256 | PE details |
+|---|---:|---|---|
+| KeepScreenOn-Lite-x86.exe | 4,608 B | `0F9684557CD06F2CE86E40A3B9A0B7C3BC5514F3B27494C07DED5D53926BA270` | PE32, i386, GUI, OS/subsystem 4.0, 8 KiB stack |
+| KeepScreenOn-Lite-x64.exe | 5,632 B | `54D985D1EB3E0CADA3C9ED337C2976EB7FBC595E094467079A5C0924FFB5A060` | PE32+, AMD64, GUI, OS/subsystem 5.2, 8 KiB stack |
+| KeepScreenOn-Full-x86.exe | 20,480 B | `B2CFA8516B5482DE8D4CD55412E05225EA2EEA5F7D0656B8F68A4C852B9D3D30` | PE32, i386, GUI, OS/subsystem 4.0, 64 KiB stack |
+| KeepScreenOn-Full-x64.exe | 23,040 B | `4DB302CA4E10ECFA25EB82FF97FFC4A507D63AA82C9EB017ADFBC0EE1F532DB1` | PE32+, AMD64, GUI, OS/subsystem 5.2, 64 KiB stack |

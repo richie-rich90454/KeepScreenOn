@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">KeepScreenOn</title>
+  <rect width="256" height="256" rx="48" fill="#101827"/>
+  <rect x="38" y="42" width="180" height="128" rx="12" fill="#162234" stroke="#e9ddc4" stroke-width="10"/>
+  <circle cx="128" cy="106" r="15" fill="#f0c27b"/>
+  <path d="M111 181h34v25h-34z" fill="#e9ddc4"/>
+  <path d="M83 215h90" fill="none" stroke="#e9ddc4" stroke-linecap="round" stroke-width="10"/>
+</svg>

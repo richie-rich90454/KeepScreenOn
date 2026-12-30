@@ -1,31 +1,35 @@
 ---
 name: Bug report
-about: Report a problem with KeepScreenOn
-title: ''
+about: Report a reproducible problem with KeepScreenOn
+title: '[Bug]: '
 labels: bug
 assignees: ''
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+**Describe the problem**
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Launch `KeepScreenOn.exe`.
-2. Click the button / resize the window / etc.
-3. Observe the incorrect behavior.
+What happened? Keep the report focused on one issue.
+
+**Steps to reproduce**
+
+1. Name the exact Lite or Full executable and architecture.
+2. List the actions or command-line arguments used.
+3. Describe the result.
 
 **Expected behavior**
-What you expected to happen instead.
 
-**Screenshots**
-If applicable, add screenshots to help explain the problem.
+What did you expect to happen?
 
-**Environment:**
- - Windows version (e.g. Windows 10 22H2, Windows 95, Windows 11)
- - KeepScreenOn binary: 32‑bit or 64‑bit
- - How you built it (compiler and exact command used), or if you used a pre‑compiled release
- - If built locally: compiler name and version (e.g. MinGW‑w64 15.2.0, MSVC 2022)
+**Environment**
+
+- Exact Windows version and build
+- KeepScreenOn version, edition, and architecture
+- Downloaded release or local build; include compiler/toolchain if built locally
+
+Windows 95 runtime compatibility has not been verified. Include the exact
+binary and observed result for any legacy system report.
 
 **Additional context**
-Add any other details, such as whether the issue occurs with the original workspace binary or a current `build.ps1` output, and whether resizing changes the behavior.
+
+Add screenshots or logs if useful. Remove personal data, tokens, and private
+process names before attaching evidence.
