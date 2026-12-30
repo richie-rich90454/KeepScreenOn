@@ -68,6 +68,7 @@ void *__cdecl memcpy(void *destination, const void *source, size_t count) {
 #define LEGACY_WINDOW_CLASS_NAME "KeepScreenOnPowerHook"
 #define GUI_REQUEST_MUTEX_NAME "Local\\KeepScreenOn.Gui.Request"
 enum { WM_KSO_GUI_TOGGLE = WM_APP + 18, WM_KSO_GUI_SYNC = WM_APP + 19 };
+enum { GUI_STATE_OFF = 0, GUI_STATE_ON = 1, GUI_SYNC_QUERY = 2 };
 enum { MODE_DISPLAY_AND_SYSTEM = 0, MODE_SYSTEM_ONLY = 1 };
 
 #if KEEPSCREENON_FULL
@@ -253,7 +254,9 @@ static void PostGuiMessageToWindows(UINT message, WPARAM value) {
 }
 
 static void BroadcastGuiStatus(BOOL active) {
-    if (g_gui_request_mutex != NULL) PostGuiMessageToWindows(WM_KSO_GUI_SYNC, (WPARAM)active);
+    if (g_gui_request_mutex != NULL) {
+        PostGuiMessageToWindows(WM_KSO_GUI_SYNC, active ? GUI_STATE_ON : GUI_STATE_OFF);
+    }
 }
 
 static void ReleaseGuiRequest(void) {
@@ -1506,10 +1509,10 @@ static LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM w_para
 #endif
         return 0;
     case WM_KSO_GUI_SYNC:
-        if (w_param == 2) {
+        if (w_param == GUI_SYNC_QUERY) {
             if (g_gui_request_mutex != NULL) BroadcastGuiStatus(TRUE);
         } else if (g_gui_request_mutex == NULL) {
-            g_remote_request_active = w_param != 0;
+            g_remote_request_active = w_param == GUI_STATE_ON;
             UpdateGuiStatus();
         }
         return 0;
@@ -1638,7 +1641,7 @@ void __stdcall WinMainCRTStartup(void) {
     ResolveTrayAPI();
 #endif
     if (!CreateMainWindow()) ExitProcess(1);
-    PostGuiMessageToWindows(WM_KSO_GUI_SYNC, 2);
+    PostGuiMessageToWindows(WM_KSO_GUI_SYNC, GUI_SYNC_QUERY);
 #if KEEPSCREENON_LITE && KEEPSCREENON_TRIM_WORKING_SET
     if (pSetProcessWorkingSetSize != NULL) {
         pSetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);

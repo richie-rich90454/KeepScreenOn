@@ -139,7 +139,8 @@ original observed range. The generated trial data is in
 
 The event-driven GUI sync adds no worker thread, timer, or idle CPU work. The
 ten-trial Lite comparison measured 0% CPU at one-second resolution in idle and
-active states. Its active GUI request uses one extra mutex handle per process.
+active states. The process that owns an active GUI request holds one extra
+mutex handle; remote GUI instances do not keep a handle open.
 
 | State | Architecture | Original private median | Lite private median | Original working-set median | Lite working-set median |
 |---|---|---:|---:|---:|---:|
