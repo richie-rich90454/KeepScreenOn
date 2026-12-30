@@ -28,4 +28,4 @@ If applicable, add screenshots to help explain the problem.
  - If built locally: compiler name and version (e.g. MinGW‑w64 15.2.0, MSVC 2022)
 
 **Additional context**
-Add any other details, such as whether the bug occurs with both the CRT‑free and normal build, or if it only happens after resizing the window.
+Add any other details, such as whether the issue occurs with the original workspace binary or a current `build.ps1` output, and whether resizing changes the behavior.

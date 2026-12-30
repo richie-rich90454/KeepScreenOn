@@ -1,130 +1,49 @@
-# KeepScreenOn – Prevent Windows Sleep & Keep Screen Awake
+# KeepScreenOn
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
-[![Language: C](https://img.shields.io/badge/Language-C-555555?style=for-the-badge&logo=c)](https://en.wikipedia.org/wiki/C_(programming_language))
-[![Platform: Windows 95+](https://img.shields.io/badge/Platform-Windows_95%2B-0078D6?style=for-the-badge&logo=windows)](https://www.microsoft.com/windows)
-[![CRT‑free](https://img.shields.io/badge/CRT‑free-000000?style=for-the-badge)](https://en.wikipedia.org/wiki/Crt0)
-[![No Dependencies](https://img.shields.io/badge/Dependencies-None-4c1?style=for-the-badge)](https://github.com/richie-rich90454/KeepScreenOn)
-[![Minimal Memory](https://img.shields.io/badge/Memory-Extremely_Low-9cf?style=for-the-badge)](https://github.com/richie-rich90454/KeepScreenOn)
-[![Build: GCC/MSVC/Clang](https://img.shields.io/badge/Build-GCC_%7C_MSVC_%7C_Clang-6f42c1?style=for-the-badge)](https://github.com/richie-rich90454/KeepScreenOn)
-[![Zero Network](https://img.shields.io/badge/Network-None-critical?style=for-the-badge)](https://github.com/richie-rich90454/KeepScreenOn)
-[![Open Source](https://img.shields.io/badge/Open_Source-❤-ff69b4?style=for-the-badge)](https://opensource.org)
-[![Made in 2026](https://img.shields.io/badge/Made_in-2026-1f425f?style=for-the-badge)](https://github.com/richie-rich90454/KeepScreenOn)
+KeepScreenOn is a small native Windows utility that asks Windows to keep the display and system awake while it is active. The application is written in one C source file and uses the Win32 API directly.
 
-A minimal, standalone Windows utility that stops the display from turning off
-and prevents the system from sleeping. Written in plain C using only the
-Windows API. No browser, no runtime, no heavy dependencies.
+The current source is the original one-window toggle application. The planned Lite/Full split, command-line interface, timed operation, process monitoring, and release downloads are not implemented yet.
 
-![KeepScreenOn demo](demo.gif)
+## Current behavior
 
-## Why KeepScreenOn?
+Run the application and select **Turn On** to make a power request. Select **Turn Off** or close the window to release the request.
 
-Most “keep awake” tools run inside a web browser, consume hundreds of
-megabytes of RAM and require constant user interaction. KeepScreenOn is
-different:
+On systems where [`SetThreadExecutionState`](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-setthreadexecutionstate) is available, KeepScreenOn requests both display and system activity. Windows can still enter sleep when the user explicitly asks it to, and this API does not suppress the screen saver.
 
-- **Native C executable** – compiles to a tiny, self-contained `.exe` with
-  no external libraries.
-- **No C runtime** – uses a custom entry point to keep the binary and memory
-  footprint as low as possible.
-- **Windows 95+ compatible** – uses `SetThreadExecutionState` on Windows 98
-  and later; falls back to `SystemParametersInfo` on Windows 95 to disable
-  the screen saver and monitor power-off. Both paths are legitimate, documented
-  Win32 APIs — no trickery.
-- **Zero network activity** – no analytics, no tracking, no hidden requests.
-- **Resizable window** – a simple GUI with a toggle button and status text.
-- **Clean resource management** – restores normal power settings when closed.
+On older systems where that API is absent, the application has a legacy fallback that disables the screen saver and restores its previous active setting on normal deactivation or close. This fallback does not provide equivalent system-sleep protection. A crash or forced termination can prevent the setting from being restored.
 
-**Keywords:** keep screen on, prevent sleep, screen awake, display always on,
-insomnia, Windows power management, Windows 95 compatible, tiny C program,
-no dependencies, native Win32 utility, SetThreadExecutionState, CRT‑free,
-low memory, lightweight, richie‑rich90454.
+The GUI reports **Saver off only** when it uses that legacy path. A failed request or restore is shown in the status line instead of being reported as successful.
 
-## How It Works
+## Compatibility
 
-On Windows 98 and later, the program calls the official Windows API
-[`SetThreadExecutionState`](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-setthreadexecutionstate)
-with `ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED | ES_CONTINUOUS`. This tells
-Windows that the display and system must remain active.
+The documented `SetThreadExecutionState` API path is supported on Windows XP and later. Older Windows versions use the limited fallback described above. Windows 95, Windows 98/ME, and Windows NT 4.0 power behavior has not been runtime-verified, so this project does not currently claim Windows 95 compatibility.
 
-On Windows 95, where that function does not exist, the program uses
-`SystemParametersInfo` to disable the screen saver and monitor low-power
-and power-off timeouts. Original settings are saved when you click **Turn On**
-and restored when you click **Turn Off** or close the window.
-
-No timers, no periodic wake‑ups, no background threads — just one API call
-that runs until you deactivate it or close the window.
+The x64 executable cannot run on Windows 95. The pre-existing `KeepScreenOn32.exe` in the workspace has a PE subsystem version of 6.0 and does not meet the Windows 95 target. The current build script emits an x86 PE subsystem 4.0 candidate, but its runtime has not been tested on Windows 95. See [the measured baseline](BASELINE.md) for artifact metadata and the compatibility audit.
 
 ## Build
 
-All commands produce a static, CRT‑free executable. Choose the 32‑bit or
-64‑bit version depending on your target system.
+The build script requires PowerShell, `clang-cl`, `lld-link`, and a Windows 10 SDK. It creates CRT-free x86 and x64 builds from the same `KeepScreenOn.c` file.
 
-**GCC (MinGW‑w64) – 64‑bit**
-```bash
-gcc -m64 -Os -nostdlib -e WinMainCRTStartup -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--stack,8192 -mwindows -o KeepScreenOn64.exe KeepScreenOn.c -lkernel32 -luser32 -lgdi32
+```powershell
+.\build.ps1
 ```
 
-**GCC (MinGW‑w64) – 32‑bit (requires i686 MinGW package)**
-```bash
-gcc -m32 -Os -nostdlib -e WinMainCRTStartup -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--stack,8192 -mwindows -o KeepScreenOn32.exe KeepScreenOn.c -lkernel32 -luser32 -lgdi32
-```
+The script writes `build/lite/KeepScreenOn-Lite-x86.exe` and `build/lite/KeepScreenOn-Lite-x64.exe`. The x86 image targets PE subsystem 4.0 and i386 instructions; the x64 image targets subsystem 5.2. Both import only `KERNEL32.dll` and `USER32.dll`; the optional power and working-set functions are resolved dynamically. These header and import checks do not prove Windows 95 runtime compatibility.
 
-**MSVC – 64‑bit (x64 Native Tools Command Prompt)**
-```bash
-cl /Os /GS- /NODEFAULTLIB /FeKeepScreenOn64.exe KeepScreenOn.c /link /SUBSYSTEM:WINDOWS /ENTRY:WinMainCRTStartup /STACK:8192 kernel32.lib user32.lib gdi32.lib
-```
+## Memory measurements
 
-**MSVC – 32‑bit (x86 Native Tools Command Prompt)**
-```bash
-cl /Os /GS- /NODEFAULTLIB /FeKeepScreenOn32.exe KeepScreenOn.c /link /SUBSYSTEM:WINDOWS /ENTRY:WinMainCRTStartup /STACK:8192 kernel32.lib user32.lib gdi32.lib
-```
+The original and updated x86/x64 executables were measured on one 64-bit Windows host in repeated runs. Idle CPU was 0% at the sampling resolution. Private bytes, working set, peak counters, handle counts, and object counts are recorded separately, with the procedure and artifact hashes in [BASELINE.md](BASELINE.md). The x64 samples stayed within the original same-session ranges. One x86 peak-working-set sample was 8 KiB above the observed original maximum and remains under investigation.
 
-**Clang (MinGW target) – 64‑bit**
-```bash
-clang -m64 -Os -nostdlib -e WinMainCRTStartup -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--stack,8192 -mwindows -o KeepScreenOn64.exe KeepScreenOn.c -lkernel32 -luser32 -lgdi32
-```
+Those measurements describe the local baseline only. They do not establish resource use on another Windows version, compiler, or machine. The source retains the original single working-set trim after startup to stay within the measured working-set ceiling. Private bytes and executable size are reported separately because trimming resident pages does not reduce committed memory.
 
-**Clang (MinGW target) – 32‑bit**
-```bash
-clang -m32 -Os -nostdlib -e WinMainCRTStartup -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--stack,8192 -mwindows -o KeepScreenOn32.exe KeepScreenOn.c -lkernel32 -luser32 -lgdi32
-```
+## Privacy and system changes
 
-**Clang‑CL (MSVC‑compatible, x64 environment)**
-```bash
-clang-cl /Os /GS- /NODEFAULTLIB /FeKeepScreenOn64.exe KeepScreenOn.c /link /SUBSYSTEM:WINDOWS /ENTRY:WinMainCRTStartup /STACK:8192 kernel32.lib user32.lib gdi32.lib
-```
+The source makes no network calls, telemetry calls, account requests, or persistent configuration writes. It does not modify a power plan. The legacy fallback temporarily changes the screen-saver active setting and restores the prior value during normal shutdown.
 
-**Clang‑CL (MSVC‑compatible, x86 environment)**
-```bash
-clang-cl /Os /GS- /NODEFAULTLIB /FeKeepScreenOn32.exe KeepScreenOn.c /link /SUBSYSTEM:WINDOWS /ENTRY:WinMainCRTStartup /STACK:8192 kernel32.lib user32.lib gdi32.lib
-```
+## Project status
 
-## Usage
-
-Run the appropriate `.exe`. Click the **Turn On** button to activate
-screen‑awake mode. The status label changes to **Status: On** and your
-display will stay bright indefinitely. Click again to restore normal power
-saving. Closing the window also restores the original sleep settings.
-
-## Memory Efficiency
-
-To minimize resource usage, the binary is compiled without the standard C
-runtime (`-nostdlib`), the stack reservation is reduced, and unused
-code sections are stripped by the linker. After the window is shown, the
-working set is aggressively trimmed. The result is an ultra‑light process
-that uses only a fraction of the memory consumed by typical background
-utilities.
+The current source builds the original one-window behavior for x86 and x64. The compile-time Lite/Full switch and Full features, Windows 95 runtime tests, automated CI, release assets, screenshots, and WinGet manifests are not ready. The build output is local and is not a published release. No compatibility or sleep-prevention behavior should be inferred from a successful compile alone.
 
 ## License
 
-MIT — do whatever you want with the code. See [LICENSE](LICENSE).
-
-## Author
-
-`richie-rich90454` – 2026
-
----
-
-*If you find this tool useful, consider starring the repository to help
-others discover a simpler way to keep their screen on.*
+MIT. See [LICENSE](LICENSE).

@@ -2,9 +2,8 @@
 
 ## Supported Versions
 
-Because KeepScreenOn is a single‑source‑file utility with no release track,
-only the **latest commit** on the `main` branch is actively supported for
-security patches. Older commits receive no guarantees.
+There is no versioned release yet. Security fixes are applied to the current
+`main` branch. Older commits are not maintained.
 
 | Version           | Supported          |
 | ----------------- | ------------------ |
@@ -29,7 +28,12 @@ two weeks.
 
 ## Scope
 
-KeepScreenOn is a local‑only executable that uses only documented Windows APIs.
-It does **not** transmit or store user data, access the network, or run with
-elevated privileges. As such, the attack surface is extremely small. Reports
-are still welcomed and will be taken seriously.
+The current source is a local GUI utility. It contains no network calls,
+telemetry, account handling, or persistent configuration. It does not request
+elevation or modify a power plan.
+
+On systems that use the legacy fallback, the application changes the
+screen-saver active setting while enabled and attempts to restore its previous
+value on normal deactivation or close. Forced termination can bypass that
+restoration. The fallback does not guarantee system-sleep prevention. These
+limitations are documented in the README and baseline report.

@@ -1,23 +1,9 @@
----
-name: Other changes
-about: Documentation, build improvements, or anything else
-title: ''
-labels: ''
-assignees: ''
----
+## Change
 
-**What kind of change does this pull request introduce?**
-- [ ] Documentation update
-- [ ] Build / compilation improvement
-- [ ] Code style / formatting
-- [ ] Other (please describe):
+What changed and why?
 
-**Description of the change**
-Explain what was done and why.
+## Verification
 
-**Verification**
-- [ ] README is updated if needed
-- [ ] Build commands still work across all three compilers
-- [ ] No unintended changes to program behavior
-
-**Additional context**
+- [ ] Relevant documentation updated
+- [ ] Build command and compiler version recorded, if applicable
+- [ ] Runtime evidence and unverified platforms listed, if applicable

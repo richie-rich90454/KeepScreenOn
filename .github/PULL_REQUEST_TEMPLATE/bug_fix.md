@@ -1,29 +1,18 @@
----
-name: Bug fix
-about: Fix a bug in KeepScreenOn
-title: ''
-labels: bug
-assignees: ''
----
+## Problem
 
-**Description of the bug**
-A clear and concise description of the bug being fixed.
+What was wrong, and how can someone reproduce it?
 
-**Steps to reproduce (before the fix)**
-1. 
-2. 
-3. 
+## Change
 
-**Description of the fix**
-Explain how the bug was resolved and why this approach was taken.
+What changed and why is this the smallest reliable fix?
 
-**Testing performed**
-- [ ] Compiled successfully with GCC, MSVC, and Clang using the README commands
-- [ ] Tested on a modern Windows version
-- [ ] Verified that the Windows 95 fallback path is not broken
-- [ ] No visual glitches (status text, resizing, button toggling)
-- [ ] Memory usage remains extremely low
+## Verification
 
-**Screenshots (if applicable)**
+- [ ] Build command and compiler version recorded
+- [ ] Runtime checks recorded with Windows version and architecture
+- [ ] Imported APIs and compatibility claims reviewed if relevant
+- [ ] Memory compared with `BASELINE.md` if relevant
 
-**Additional context**
+## Remaining limitations
+
+List any platforms or behaviors that were not verified.

@@ -1,32 +1,21 @@
----
-name: New feature
-about: Add a new feature to KeepScreenOn
-title: ''
-labels: enhancement
-assignees: ''
----
+## User problem
 
-**Description of the feature**
-What does this pull request add or change?
+What practical problem does this feature solve?
 
-**Motivation**
-Why is this feature useful? Does it solve a specific user need?
+## Change
 
-**Implementation outline**
-Briefly describe how the feature was implemented (new function, modified UI, etc.).
+Describe the user-visible behavior and why it fits the small native Win32 design.
 
-**Impact on size and memory**
-- [ ] The binary remains CRT‑free and compiles with `-nostdlib`
-- [ ] No new external libraries or dependencies have been introduced
-- [ ] Memory footprint has not increased measurably (test with Task Manager)
-- [ ] The feature respects the current minimal design philosophy
+## Footprint and compatibility
 
-**Testing performed**
-- [ ] Compiled with all three toolchains (GCC, MSVC, Clang)
-- [ ] Tested on a modern Windows version
-- [ ] Window resizing, button toggle, and close‑restore still work correctly
-- [ ] Windows 95 compatibility (fallback path) is not affected
+- Expected executable-size or memory impact:
+- New APIs or imports:
+- Oldest Windows version considered:
+- Compatibility behavior not verified:
 
-**Screenshots (if applicable)**
+## Verification
 
-**Additional context**
+- [ ] Build command and compiler version recorded
+- [ ] Runtime checks recorded with Windows version and architecture
+- [ ] Lite build excludes Full-only code, if edition builds are involved
+- [ ] Documentation updated for user-visible changes

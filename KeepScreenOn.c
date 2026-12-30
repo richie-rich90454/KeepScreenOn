@@ -1,29 +1,7 @@
 /*
-    Compile commands (extreme low memory, no CRT, Windows 95+ fully functional):
-
-    GCC (MinGW‑w64) – 64‑bit:
-      gcc -m64 -Os -nostdlib -e WinMainCRTStartup -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--stack,8192 -mwindows -o KeepScreenOn64.exe KeepScreenOn.c -lkernel32 -luser32 -lgdi32
-
-    GCC (MinGW‑w64) – 32‑bit (requires i686 MinGW package):
-      gcc -m32 -Os -nostdlib -e WinMainCRTStartup -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--stack,8192 -mwindows -o KeepScreenOn32.exe KeepScreenOn.c -lkernel32 -luser32 -lgdi32
-
-    MSVC – 64‑bit (x64 Native Tools Command Prompt):
-      cl /Os /GS- /NODEFAULTLIB /FeKeepScreenOn64.exe KeepScreenOn.c /link /SUBSYSTEM:WINDOWS /ENTRY:WinMainCRTStartup /STACK:8192 kernel32.lib user32.lib gdi32.lib
-
-    MSVC – 32‑bit (x86 Native Tools Command Prompt):
-      cl /Os /GS- /NODEFAULTLIB /FeKeepScreenOn32.exe KeepScreenOn.c /link /SUBSYSTEM:WINDOWS /ENTRY:WinMainCRTStartup /STACK:8192 kernel32.lib user32.lib gdi32.lib
-
-    Clang (MinGW target) – 64‑bit:
-      clang -m64 -Os -nostdlib -e WinMainCRTStartup -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--stack,8192 -mwindows -o KeepScreenOn64.exe KeepScreenOn.c -lkernel32 -luser32 -lgdi32
-
-    Clang (MinGW target) – 32‑bit:
-      clang -m32 -Os -nostdlib -e WinMainCRTStartup -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--stack,8192 -mwindows -o KeepScreenOn32.exe KeepScreenOn.c -lkernel32 -luser32 -lgdi32
-
-    Clang‑CL (MSVC‑compatible, x64 environment):
-      clang-cl /Os /GS- /NODEFAULTLIB /FeKeepScreenOn64.exe KeepScreenOn.c /link /SUBSYSTEM:WINDOWS /ENTRY:WinMainCRTStartup /STACK:8192 kernel32.lib user32.lib gdi32.lib
-
-    Clang‑CL (MSVC‑compatible, x86 environment):
-      clang-cl /Os /GS- /NODEFAULTLIB /FeKeepScreenOn32.exe KeepScreenOn.c /link /SUBSYSTEM:WINDOWS /ENTRY:WinMainCRTStartup /STACK:8192 kernel32.lib user32.lib gdi32.lib
+    Run build.ps1 to create the current CRT-free x86 and x64 builds.
+    The x86 build targets PE subsystem 4.0 and i386 instructions, but
+    Windows 95 runtime compatibility has not been verified.
 */
 // richie‑rich90454 2026
 
@@ -32,44 +10,40 @@ static BOOL screen_is_on=FALSE;
 static HWND button_handle=NULL;
 static HWND status_handle=NULL;
 static HWND credit_handle=NULL;
+static const char WINDOW_CLASS_NAME[]="ScreenAwakeClass";
 typedef DWORD (WINAPI *PSetThreadExecutionState)(DWORD);
+typedef BOOL (WINAPI *PSetProcessWorkingSetSize)(HANDLE, SIZE_T, SIZE_T);
 static PSetThreadExecutionState pSetThreadExecutionState=NULL;
+static PSetProcessWorkingSetSize pSetProcessWorkingSetSize=NULL;
 static BOOL legacy_original_screensaver_active=TRUE;
-static BOOL legacy_original_lowpower_active=TRUE;
-static BOOL legacy_original_poweroff_active=TRUE;
-static UINT legacy_original_screensaver_timeout=0;
-void ToggleScreenOn(HWND parent_window){
+static BOOL ApplyAwakeRequest(BOOL enable){
+    if (pSetThreadExecutionState){
+        return pSetThreadExecutionState(enable?(ES_DISPLAY_REQUIRED|ES_SYSTEM_REQUIRED|ES_CONTINUOUS):ES_CONTINUOUS)!=0;
+    }
+    if (enable){
+        if (!SystemParametersInfoA(SPI_GETSCREENSAVEACTIVE, 0, &legacy_original_screensaver_active, 0)) return FALSE;
+        return SystemParametersInfoA(SPI_SETSCREENSAVEACTIVE, FALSE, NULL, 0);
+    }
+    return SystemParametersInfoA(SPI_SETSCREENSAVEACTIVE, legacy_original_screensaver_active, NULL, 0);
+}
+void ToggleScreenOn(void){
     if (screen_is_on){
-        if (pSetThreadExecutionState){
-            pSetThreadExecutionState(ES_CONTINUOUS);
-        }
-        else{
-            SystemParametersInfoA(SPI_SETSCREENSAVEACTIVE, legacy_original_screensaver_active, NULL, 0);
-            SystemParametersInfoA(SPI_SETLOWPOWERACTIVE, legacy_original_lowpower_active, NULL, 0);
-            SystemParametersInfoA(SPI_SETPOWEROFFACTIVE, legacy_original_poweroff_active, NULL, 0);
-            SystemParametersInfoA(SPI_SETSCREENSAVETIMEOUT, legacy_original_screensaver_timeout, NULL, 0);
+        if (!ApplyAwakeRequest(FALSE)){
+            SetWindowText(status_handle, "Status: Restore failed");
+            return;
         }
         screen_is_on=FALSE;
         SetWindowText(button_handle, "Turn On");
         SetWindowText(status_handle, "Status: Off");
     }
     else{
-        if (pSetThreadExecutionState){
-            pSetThreadExecutionState(ES_DISPLAY_REQUIRED|ES_SYSTEM_REQUIRED|ES_CONTINUOUS);
-        }
-        else{
-            SystemParametersInfoA(SPI_GETSCREENSAVEACTIVE, 0, &legacy_original_screensaver_active, 0);
-            SystemParametersInfoA(SPI_GETLOWPOWERACTIVE, 0, &legacy_original_lowpower_active, 0);
-            SystemParametersInfoA(SPI_GETPOWEROFFACTIVE, 0, &legacy_original_poweroff_active, 0);
-            SystemParametersInfoA(SPI_GETSCREENSAVETIMEOUT, 0, &legacy_original_screensaver_timeout, 0);
-            SystemParametersInfoA(SPI_SETSCREENSAVEACTIVE, FALSE, NULL, 0);
-            SystemParametersInfoA(SPI_SETLOWPOWERACTIVE, FALSE, NULL, 0);
-            SystemParametersInfoA(SPI_SETPOWEROFFACTIVE, FALSE, NULL, 0);
-            SystemParametersInfoA(SPI_SETSCREENSAVETIMEOUT, 0, NULL, 0);
+        if (!ApplyAwakeRequest(TRUE)){
+            SetWindowText(status_handle, "Status: Request failed");
+            return;
         }
         screen_is_on=TRUE;
         SetWindowText(button_handle, "Turn Off");
-        SetWindowText(status_handle, "Status: On");
+        SetWindowText(status_handle, pSetThreadExecutionState?"Status: On":"Status: Saver off only");
     }
 }
 LRESULT CALLBACK WindowProcedure(HWND window_handle, UINT message, WPARAM w_param, LPARAM l_param){
@@ -103,11 +77,11 @@ LRESULT CALLBACK WindowProcedure(HWND window_handle, UINT message, WPARAM w_para
             (HMENU)3,
             instance,
             NULL);
+        if (button_handle==NULL||status_handle==NULL||credit_handle==NULL) return -1;
         break;
     }
     case WM_SIZE:{
         int client_width=LOWORD(l_param);
-        int client_height=HIWORD(l_param);
         int pad_x=50;
         int button_width=client_width-2*pad_x;
         if (button_width<100) button_width=100;
@@ -134,20 +108,12 @@ LRESULT CALLBACK WindowProcedure(HWND window_handle, UINT message, WPARAM w_para
     }
     case WM_COMMAND:
         if (LOWORD(w_param)==1&&HIWORD(w_param)==BN_CLICKED){
-            ToggleScreenOn(window_handle);
+            ToggleScreenOn();
         }
         break;
     case WM_DESTROY:
         if (screen_is_on){
-            if (pSetThreadExecutionState){
-                pSetThreadExecutionState(ES_CONTINUOUS);
-            }
-            else{
-                SystemParametersInfoA(SPI_SETSCREENSAVEACTIVE, legacy_original_screensaver_active, NULL, 0);
-                SystemParametersInfoA(SPI_SETLOWPOWERACTIVE, legacy_original_lowpower_active, NULL, 0);
-                SystemParametersInfoA(SPI_SETPOWEROFFACTIVE, legacy_original_poweroff_active, NULL, 0);
-                SystemParametersInfoA(SPI_SETSCREENSAVETIMEOUT, legacy_original_screensaver_timeout, NULL, 0);
-            }
+            ApplyAwakeRequest(FALSE);
         }
         PostQuitMessage(0);
         break;
@@ -157,19 +123,34 @@ LRESULT CALLBACK WindowProcedure(HWND window_handle, UINT message, WPARAM w_para
     return 0;
 }
 void __stdcall WinMainCRTStartup(void){
-    const char WINDOW_CLASS_NAME[]="ScreenAwakeClass";
     HMODULE kernel32=GetModuleHandleA("kernel32.dll");
     if (kernel32){
-        pSetThreadExecutionState=(PSetThreadExecutionState)GetProcAddress(kernel32, "SetThreadExecutionState");
+        union {
+            FARPROC generic;
+            PSetThreadExecutionState typed;
+        } execution_state_proc;
+        union {
+            FARPROC generic;
+            PSetProcessWorkingSetSize typed;
+        } working_set_proc;
+        execution_state_proc.generic=GetProcAddress(kernel32, "SetThreadExecutionState");
+        pSetThreadExecutionState=execution_state_proc.typed;
+        working_set_proc.generic=GetProcAddress(kernel32, "SetProcessWorkingSetSize");
+        pSetProcessWorkingSetSize=working_set_proc.typed;
     }
     HINSTANCE current_instance=GetModuleHandleA(NULL);
-    WNDCLASS window_class={0};
+    WNDCLASS window_class;
+    window_class.style=0;
     window_class.lpfnWndProc=WindowProcedure;
+    window_class.cbClsExtra=0;
+    window_class.cbWndExtra=0;
     window_class.hInstance=current_instance;
-    window_class.lpszClassName=WINDOW_CLASS_NAME;
-    window_class.hbrBackground=(HBRUSH)(COLOR_WINDOW+1);
+    window_class.hIcon=NULL;
     window_class.hCursor=LoadCursor(NULL, IDC_ARROW);
-    RegisterClass(&window_class);
+    window_class.hbrBackground=(HBRUSH)(COLOR_WINDOW+1);
+    window_class.lpszMenuName=NULL;
+    window_class.lpszClassName=WINDOW_CLASS_NAME;
+    if (!RegisterClass(&window_class)) ExitProcess(1);
     HWND main_window=CreateWindowEx(
         0,
         WINDOW_CLASS_NAME,
@@ -181,15 +162,18 @@ void __stdcall WinMainCRTStartup(void){
         current_instance,
         NULL);
     if (main_window==NULL){
-        ExitProcess(0);
+        ExitProcess(1);
     }
     ShowWindow(main_window, SW_SHOWDEFAULT);
     UpdateWindow(main_window);
-    SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+    if (pSetProcessWorkingSetSize){
+        pSetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+    }
     MSG message;
-    while (GetMessage(&message, NULL, 0, 0)){
+    int message_result;
+    while ((message_result=GetMessage(&message, NULL, 0, 0))>0){
         TranslateMessage(&message);
         DispatchMessage(&message);
     }
-    ExitProcess((UINT)message.wParam);
+    ExitProcess(message_result<0?1:(UINT)message.wParam);
 }
