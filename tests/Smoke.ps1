@@ -76,6 +76,14 @@ function Wait-GuiText([IntPtr]$Window, [int]$ControlId, [string]$Expected, [int]
     throw "Control $ControlId did not show '$Expected'; actual text was '$actual'."
 }
 
+function Assert-LiteCredit([IntPtr]$Window, [string]$State) {
+    $credit = [KeepScreenOnNativeTest]::GetDlgItem($Window, 3)
+    $style = [KeepScreenOnNativeTest]::GetWindowLong($credit, -16)
+    Assert-True ($credit -ne [IntPtr]::Zero) "Lite credit control disappeared in $State."
+    Assert-True (($style -band 0x10000000) -ne 0) "Lite credit is not visible in $State."
+    Assert-True ([KeepScreenOnNativeTest]::Text($credit) -eq 'KeepScreenOn by richie-rich90454 written in 2026') "Lite credit text changed in $State."
+}
+
 function Click-Action([IntPtr]$Window) {
     # Post WM_COMMAND so a timed or indefinite request can enter its nested
     # message-aware wait without blocking the test process in SendMessage.
@@ -261,9 +269,11 @@ foreach ($testCase in @(
     if (-not $testCase.Full) {
         $credit = [KeepScreenOnNativeTest]::GetDlgItem($window, 3)
         Assert-True (([KeepScreenOnNativeTest]::GetWindowLong($statusControl, -16) -band 1) -ne 0) 'Lite status text is not centered.'
+        Assert-True (([KeepScreenOnNativeTest]::GetWindowLong($statusControl, -16) -band 0x200) -ne 0) 'Lite status text is not vertically centered.'
         Assert-True (([KeepScreenOnNativeTest]::GetWindowLong($credit, -16) -band 1) -ne 0) 'Lite credit text is not centered.'
-        Assert-True ([KeepScreenOnNativeTest]::Text($credit) -eq 'KeepScreenOn by richie-rich90454 written in 2026') 'Lite credit line is missing or changed.'
-        $passed.Add('Lite centered status and 2026 credit')
+        Assert-True (([KeepScreenOnNativeTest]::GetWindowLong($credit, -16) -band 0x200) -ne 0) 'Lite credit text is not vertically centered.'
+        Assert-LiteCredit $window 'startup'
+        $passed.Add('Lite centered status and always-visible 2026 credit')
     }
     if ($testCase.Full) {
         $duration = [KeepScreenOnNativeTest]::GetDlgItem($window, 11)
@@ -288,9 +298,11 @@ foreach ($testCase in @(
         Wait-GuiText $window 2 'System awake; display may sleep' | Out-Null
     } else {
         Wait-GuiText $window 2 'Status: On' | Out-Null
+        Assert-LiteCredit $window 'On'
     }
     Click-Action $window
     Wait-GuiText $window 2 'Status: Off' | Out-Null
+    if (-not $testCase.Full) { Assert-LiteCredit $window 'Off' }
     Click-Action $window
     if ($testCase.Full) { Wait-GuiText $window 2 'System awake' | Out-Null }
     else { Wait-GuiText $window 2 'Status: On' | Out-Null }
@@ -313,6 +325,7 @@ foreach ($testCase in @(
     [KeepScreenOnNativeTest]::ShowWindow($window, 6) | Out-Null
     Start-Sleep -Milliseconds 100
     [KeepScreenOnNativeTest]::ShowWindow($window, 9) | Out-Null
+    if (-not $testCase.Full) { Assert-LiteCredit $window 'after restore' }
     [KeepScreenOnNativeTest]::PostMessage($window, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
     Assert-True ($process.WaitForExit(5000)) "$($testCase.Name) did not close."
     $process.Refresh()

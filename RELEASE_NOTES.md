@@ -1,6 +1,6 @@
-# KeepScreenOn 1.0.0
+# KeepScreenOn 1.0.1
 
-KeepScreenOn 1.0.0 provides four portable, standalone Windows executables:
+KeepScreenOn 1.0.1 provides four portable, standalone Windows executables:
 Lite and Full for x86 and x64. The program is written in C and Win32, uses no
 CRT or installer, and stores no persistent settings.
 
@@ -19,13 +19,18 @@ CRT or installer, and stores no persistent settings.
 
 The CMake build creates all four edition/architecture targets, keeps the
 legacy PE metadata and CRT-free imports, and embeds the icon only in Full.
-Release executables are built with Clang `-Oz`. The source is divided into
+Release executables are built with Clang `-Oz`. Lite's status and credit text
+are vertically centered, and one synchronous repaint after showing the window
+keeps the credit visible in the first frame, while Off or On, and after
+restoring a minimized window. Lite keeps its existing
+one-time working-set trim. The source is divided into
 responsibility-based modules and compiled as one translation unit to preserve
-whole-program optimization and the existing executable output.
+whole-program optimization. Full retains the v1.0.0 runtime and executable
+hashes.
 
 The Windows CI workflow builds and checks PE headers, imports, resources,
 edition strings, static analysis, GUI/CLI smoke behavior, shared-state
-synchronization, timed expiration, and restore retry recovery. A `v1.0.0` tag
+synchronization, timed expiration, and restore retry recovery. A version tag
 publishes the portable archives, executables, source archive, validation
 reports, and SHA-256 checksums after those jobs pass.
 

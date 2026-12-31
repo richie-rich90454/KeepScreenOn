@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.1] – 2026-12-31
+
+- Vertically centered Lite's status and credit text with the existing native controls; a one-time startup repaint keeps the credit visible through Off/On and minimize/restore.
+- Compared twenty interleaved runs against v1.0.0. Lite's private working-set median fell by 4 KB x86 and stayed level x64; one-run peaks varied on both builds.
+- Kept Full byte-for-byte identical to v1.0.0. Full working-set trimming and deferred tray loading were tested and rejected because each added work to a later user action.
+- Confirmed that the user's 0.6 MB figure is in the private working-set range: Lite measured about 0.41 MB x86 and 0.38 MB x64 on this host.
+- Verified all four editions and architectures with the Windows CMake CI preset: PE validation, static analysis, GUI/CLI smoke, and restore retry all pass.
+- Recorded memory ranges and rejected experiments in `BASELINE.md`.
+
 ## [1.0.0] – 2026-12-30
 
 - Added compile-time Lite and Full editions from the shared C/Win32 source.

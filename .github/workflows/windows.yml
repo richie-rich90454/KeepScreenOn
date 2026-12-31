@@ -78,7 +78,7 @@ jobs:
       - name: Run PE, static-analysis, runtime, and restore-retry checks
         run: ctest --preset windows-ci --parallel 1
 
-      - name: Package v1.0.0 release bundle
+      - name: Package release bundle
         shell: pwsh
         run: |
           $version = (Get-Content -Raw -LiteralPath VERSION).Trim()

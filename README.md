@@ -41,7 +41,7 @@ The short demonstration shows the Lite action switching between Off and On:
 
 ## Downloads
 
-Download the four standalone executables and portable ZIPs from the [KeepScreenOn v1.0.0 release](https://github.com/richie-rich90454/KeepScreenOn/releases/tag/v1.0.0). The release also includes source, build and PE reports, release notes, and SHA-256 checksums.
+Download the four standalone executables and portable ZIPs from the [KeepScreenOn v1.0.1 release](https://github.com/richie-rich90454/KeepScreenOn/releases/tag/v1.0.1). The release also includes source, build and PE reports, release notes, and SHA-256 checksums.
 
 Choose x64 for 64-bit Windows. Choose x86 for 32-bit Windows and older x86 systems. Windows 95 cannot run the x64 executable. The x86 images are built for PE subsystem 4.0 and i386 instructions, but Windows 95 runtime compatibility has not been verified.
 
@@ -133,13 +133,12 @@ Both editions are CRT-free. Their current static imports are KERNEL32.dll and US
 
 ## Performance and measurement
 
-`BASELINE.md` records the original implementation and the latest equivalent
-ten-trial comparison for current Lite, original, and untrimmed Lite builds.
-The report includes private bytes, working set, peak counters, CPU,
-thread/handle counts, and GDI/USER objects. It retains outliers and marks the
-strict memory ceiling as unverified wherever the current range exceeds the
-original observed range. The generated trial data is in
-`build/memory-final5/lite-measurements.json`.
+`BASELINE.md` records the original implementation, Lite's ten-trial
+comparison, and v1.0.1's twenty-run interleaved memory comparison against v1.0.0.
+Measurements include private bytes, current and peak working sets, private
+working set, CPU, page faults, thread/handle counts, and GDI/USER objects. The
+strict historical Lite ceiling remains unverified where older observed ranges
+exceed the original range.
 
 The event-driven GUI sync adds no worker thread, timer, or idle CPU work. The
 ten-trial Lite comparison measured 0% CPU at one-second resolution in idle and
@@ -153,13 +152,17 @@ mutex handle; remote GUI instances do not keep a handle open.
 | Idle | x64 | 1,323,008 B | 1,316,864 B | 2,437,120 B | 2,428,928 B |
 | Active | x64 | 1,323,008 B | 1,316,864 B | 2,461,696 B | 2,478,080 B |
 
-The trim lowers Lite working-set medians by about 5.8 MiB on x86 and 5.2 MiB
-on x64 versus the untrimmed build; private-byte ranges overlap. It does not
-reduce committed/private bytes and may cause page faults when trimmed pages
-are needed again. Current private-byte maxima stayed within Original. The x86
-peak-working-set maximum was 36,864 B above Original, and the x64 active
-working-set maximum was 16,384 B above. The strict memory ceiling remains
-unverified. GDI/USER counts matched Original; see `BASELINE.md` for ranges.
+The final 20-run v1.0.1 comparison measured Lite's private working-set median
+at 434,176 B on x86 (4 KB lower than v1.0.0) and 401,408 B on x64 (unchanged).
+These readings are about 0.41 MB and 0.38 MB, below the 0.6 MB figure. Total
+working-set medians were equal on x86 and one 4 KB page lower on x64. Individual
+high-water readings varied on both builds; the x86 v1.0.1 maximum was 8 KB
+higher for private working set, while x64 did not exceed v1.0.0. Full remains
+byte-for-byte unchanged. The experimental Full working-set trim saved resident
+memory but caused extra first-click page
+faults; deferring the optional tray library saved less memory and delayed the
+first tray action. Both were left out to preserve runtime behavior. See
+`BASELINE.md` for measurements and rejected experiments.
 
 ## Privacy and security
 

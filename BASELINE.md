@@ -283,7 +283,7 @@ adds no worker thread or polling timer.
 The final four-target build is reproducible with Clang `-Oz`. It is 512 B
 smaller per Full architecture than the otherwise equivalent `/O1` build. The
 Lite sizes are 5,632 B for x86 and 6,656 B for x64 with the working-set trim
-enabled. Current artifact hashes are:
+enabled. These are the v1.0.0 artifact hashes:
 
 | Artifact | Size | SHA-256 |
 |---|---:|---|
@@ -291,3 +291,70 @@ enabled. Current artifact hashes are:
 | KeepScreenOn-Lite-x64.exe | 6,656 B | `95256B6DB1B54A7BA47E192F004E1010521E22A68EAF385AACCFF641E0FA17DF` |
 | KeepScreenOn-Full-x86.exe | 20,992 B | `2C1D9249852A16B54C8413480F5515BBBD908AD47932F6242C5317A972CCB549` |
 | KeepScreenOn-Full-x64.exe | 23,552 B | `2DF079604D8CAA88B364CBC3E3C12B82DC22CABE8554882B61EFB06882547F69` |
+
+## v1.0.1 visual and memory checks
+
+Lite adds `SS_CENTERIMAGE` to the existing status and credit static controls.
+After the main window is shown, startup invalidates and synchronously paints
+the existing credit control once so it appears in the first frame. This adds
+no child window, allocation, timer, thread, or background work. Smoke checks
+verify the credit text and visibility at startup, Off, On, and after minimizing
+and restoring the window. Five consecutive Lite screenshot runs also showed
+the credit in the Off capture every time.
+
+Memory was measured on the same Windows 11 host with the v1.0.0 release
+binaries and the final v1.0.1 binaries in twenty alternating launches per architecture.
+Each app was minimized and sampled after a two-second settle. Private working
+set was counted from `QueryWorkingSet` entries with the Shared bit clear.
+
+| Architecture | Metric | v1.0.0 median [min–max] | v1.0.1 median [min–max] |
+|---|---|---:|---:|
+| x86 | Private bytes | 1,531,904 [1,355,776–1,544,192] B | 1,529,856 [1,351,680–1,544,192] B |
+| x86 | Working set | 2,596,864 [2,580,480–2,883,584] B | 2,596,864 [2,584,576–2,899,968] B |
+| x86 | Private working set | 438,272 [425,984–524,288] B | 434,176 [430,080–532,480] B |
+| x64 | Private bytes | 1,286,144 [1,245,184–1,298,432] B | 1,286,144 [1,249,280–1,302,528] B |
+| x64 | Working set | 2,433,024 [2,420,736–2,502,656] B | 2,428,928 [2,416,640–2,494,464] B |
+| x64 | Private working set | 401,408 [401,408–425,984] B | 401,408 [397,312–425,984] B |
+
+The private working-set median fell by 4 KB on x86 and stayed level on x64:
+about 0.41 MB and 0.38 MB, both below the 0.6 MB reading. Total working-set
+medians were equal on x86 and one 4 KB page lower on x64. High-water readings
+varied on both versions; the x86 v1.0.1 maximum was 16 KB higher for total
+working set and 8 KB higher for private working set, while the x64 maxima did
+not exceed v1.0.0. The overlapping ranges and unchanged medians show no
+repeatable increase, but do not support a claim that every individual peak is
+lower. Full remains byte-for-byte identical to v1.0.0.
+
+### Memory experiments not included
+
+Enabling the one-time working-set trim in Full lowered its current total
+working set by about 5.6–6.0 MiB. The first Full click then counted 170–200
+page faults on x86 versus 4–5 without trim, and 166–219 on x64 versus 7–11.
+Median activation
+latency stayed near 15 ms, but the extra first-use work breaks the no-runtime-
+effect requirement, so the change was discarded.
+
+Deferring the optional `shell32.dll` load until the tray checkbox is enabled
+lowered Full's idle working set by about 0.85 MB x86 and 0.64 MB x64, and its
+private working set by about 90 KB on each architecture. The first tray action
+then measured about 1.6 ms slower x86 and 2.3 ms slower x64 and incurred more
+page faults. The tray host rejected icon registration on this machine, so its
+visible behavior could not be verified here. That change was discarded.
+
+Calling `HeapCompact` once after window creation showed no repeatable decrease
+beyond one or two 4 KB pages and was removed. No further memory reduction was
+kept because the remaining candidates changed first-use runtime work or had
+no measurable benefit.
+
+The final sizes remain 5,632 B Lite x86, 6,656 B Lite x64, 20,992 B Full x86,
+and 23,552 B Full x64. The v1.0.1 artifact hashes are:
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| KeepScreenOn-Lite-x86.exe | 5,632 B | `98D643E2A243BD6A54F825A5CA8E35FBCC5312BCAB3DB82888CC460AAF23363A` |
+| KeepScreenOn-Lite-x64.exe | 6,656 B | `299D74E13A269F629B6BEB4D393344FA2729489E5455013154756FA697B359E8` |
+| KeepScreenOn-Full-x86.exe | 20,992 B | `2C1D9249852A16B54C8413480F5515BBBD908AD47932F6242C5317A972CCB549` |
+| KeepScreenOn-Full-x64.exe | 23,552 B | `2DF079604D8CAA88B364CBC3E3C12B82DC22CABE8554882B61EFB06882547F69` |
+
+The Windows CMake CI preset passed PE validation, Clang static analysis, the
+GUI/CLI smoke suite, and restore retry (4/4).

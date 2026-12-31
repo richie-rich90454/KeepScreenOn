@@ -6,14 +6,14 @@ static LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM w_para
         g_action_button = CreateWindowExA(0, "BUTTON", "Turn On", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
                                            40, 48, 320, 40, window, (HMENU)IDC_ACTION, instance, NULL);
 #if KEEPSCREENON_LITE
-        g_status_text = CreateWindowExA(0, "STATIC", "Status: Off", WS_CHILD | WS_VISIBLE | SS_CENTER,
+        g_status_text = CreateWindowExA(0, "STATIC", "Status: Off", WS_CHILD | WS_VISIBLE | SS_CENTER | SS_CENTERIMAGE,
 #else
         g_status_text = CreateWindowExA(0, "STATIC", "Status: Off", WS_CHILD | WS_VISIBLE | SS_LEFT,
 #endif
                                         40, 100, 320, 28, window, (HMENU)IDC_STATUS, instance, NULL);
 #if KEEPSCREENON_LITE
         g_credit_text = CreateWindowExA(0, "STATIC", "KeepScreenOn by richie-rich90454 written in 2026",
-                                        WS_CHILD | WS_VISIBLE | SS_CENTER, 40, 136, 320, 22,
+                                        WS_CHILD | WS_VISIBLE | SS_CENTER | SS_CENTERIMAGE, 40, 136, 320, 22,
                                         window, (HMENU)IDC_CREDIT, instance, NULL);
         if (g_action_button == NULL || g_status_text == NULL || g_credit_text == NULL) return -1;
 #else
@@ -162,6 +162,10 @@ static BOOL CreateMainWindow(void) {
     if (g_main_window == NULL) return FALSE;
     ShowWindow(g_main_window, SW_SHOWDEFAULT);
     UpdateWindow(g_main_window);
+#if KEEPSCREENON_LITE
+    InvalidateRect(g_credit_text, NULL, FALSE);
+    UpdateWindow(g_credit_text);
+#endif
     return TRUE;
 }
 
