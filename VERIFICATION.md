@@ -1,69 +1,60 @@
-# KeepScreenOn 1.0.0 verification
+# KeepScreenOn 1.0.2 verification
 
-These results were produced on the local Windows 11 x64 host, reported as
-`Microsoft Windows NT 10.0.26300.0`, with CMake 4.4.2, Ninja 1.13.2,
-clang-cl/LLD 23.0.0git, and Windows SDK 10.0.26100.0. Local outputs are under
-ignored `build/` directories and are not public downloads.
+The local checks ran on Windows 11 x64 (`Microsoft Windows NT 10.0.26300.0`)
+with CMake 4.4.2, Ninja 1.13.2, clang-cl/LLD 23.0.0git, and Windows SDK
+10.0.26100.0. Outputs were written under ignored `build/` directories.
 
-## CMake build and binary checks
+## Build and PE validation
 
-Both `windows-release` and `windows-ci` CMake presets configured and built
-successfully. The CI preset also built the isolated restore-test executable in
-`build/restore-test/`, outside the four release outputs.
-
-The PE verifier passed for all four executables. Their sizes and SHA-256
-hashes match the prior candidates byte-for-byte:
+The `windows-ci` CMake preset configured and built all four release images and
+the isolated Full restore-test image. PE validation passed for all four
+release images. They use the expected x86/x64 PE formats, GUI subsystem and
+legacy version fields, entry points, stack reserves, imports, and Full-only
+icon resources. All four remain CRT-free and statically import only
+KERNEL32.dll and USER32.dll.
 
 | Target | Bytes | SHA-256 |
 | --- | ---: | --- |
-| Lite x86 | 5,632 | `04101221C8A9BDA04000343BB4ACAD8CB2A95F2E488B7F2FA598669E91FC44B1` |
-| Lite x64 | 6,656 | `95256B6DB1B54A7BA47E192F004E1010521E22A68EAF385AACCFF641E0FA17DF` |
-| Full x86 | 20,992 | `2C1D9249852A16B54C8413480F5515BBBD908AD47932F6242C5317A972CCB549` |
-| Full x64 | 23,552 | `2DF079604D8CAA88B364CBC3E3C12B82DC22CABE8554882B61EFB06882547F69` |
+| Lite x86 | 5,632 | `98D643E2A243BD6A54F825A5CA8E35FBCC5312BCAB3DB82888CC460AAF23363A` |
+| Lite x64 | 6,656 | `299D74E13A269F629B6BEB4D393344FA2729489E5455013154756FA697B359E8` |
+| Full x86 | 20,992 | `26FDEB5E9036BDE40F56749A943E141D38FFA8F5AF8FB417E19142FD7A1D3B48` |
+| Full x64 | 23,552 | `97815FF4589F501E7362F17CFF98466C7F340D3C6C7992BE2F72D4E1D2C69E74` |
 
-The verifier checked PE32/i386 or PE32+/AMD64, GUI subsystem and legacy
-version fields, entry point, stack reserve, static imports, runtime
-dependencies, edition strings, and resource contents. Lite has no resource
-section; Full contains its icon. Only KERNEL32.dll and USER32.dll are
-statically imported.
+The Lite hashes match v1.0.1 exactly. Full retains its previous image sizes;
+the hashes change because the tray labels and passive-configuration behavior
+were corrected.
 
-## CTest and wrapper checks
+## Automated checks
 
-`ctest --preset windows-ci --parallel 1` passed all four tests: PE validation,
-Clang static analysis, Windows smoke, and restore retry. Total test time was
-93.82 seconds on the final module layout; the smoke suite took 78.54 seconds.
-Restore retry injected three failures, accepted a second
-cancellation while retrying, and confirmed cleanup and owner release.
+`ctest --preset windows-ci --parallel 1` passed all six tests in 93.16 seconds:
 
-The compatibility wrapper also passed a Lite x64 build and PE check, plus a
-Full x64 restore-test build and recovery run. A Lite-only CMake configuration
-also built and verified x86 and x64 with `llvm-rc` unavailable. The final
-`tests/Package.ps1` run packages all four CMake-built executables as portable
-ZIPs, extracts them, and confirms round-trip executable hashes.
+- PE validation and Clang static analysis.
+- GUI/CLI smoke: launch, status, toggles, timer, process-bound requests,
+  resize, minimize/restore, and close behavior.
+- Lite/Lite, Full/Full, mixed Lite/Full, and four-way Lite/Full x86/x64 shared
+  state, including forwarded toggles and late-join synchronization.
+- Restore retry after three injected failures, cancellation while retrying,
+  cleanup, and request-owner release.
+- Tray unavailable checkbox reset and explanation.
+- Tray menu labels and Mode/Duration availability for Off, local-owner, and
+  remote-owner states.
 
-The Windows smoke suite checked Full CLI help, status and cancellation,
-system-only and AC-aware requests, PID/name process waits, all four GUI
-launch/toggle/resize/minimize/restore/close flows, Full tray enable/disable,
-Lite/Lite, Full/Full and mixed Lite/Full shared status, forwarded toggles,
-late-join synchronization, and one-minute expiration.
+The x86 and x64 `PROCESSENTRY32A` ABI checks and edition-flag exclusivity
+checks passed. `tests/Package.ps1` created each portable ZIP, extracted it, and
+confirmed that the executable hash survived the round trip.
 
-## Performance and limits
+## Runtime and compatibility limits
 
-The split modules compile into one translation unit. All four release images
-are byte-for-byte unchanged from the preceding candidates, so the split and
-CMake transition add no executable size or runtime code changes. The existing
-Lite measurements remain in [BASELINE.md](BASELINE.md): sampled CPU was 0% at
-one-second resolution, private-byte maxima stayed within Original, and some
-peak working-set readings exceeded the observed Original range. The strict
-Lite memory ceiling remains unverified.
+Lite is byte-for-byte identical to v1.0.1, so the Full-only tray corrections
+add no Lite code, memory, or CPU work. The new Full checks run when the tray
+menu is built or an unavailable tray is enabled; no timer or polling path was
+added. The existing Lite memory results and their limits remain in
+[BASELINE.md](BASELINE.md).
 
-The pushed `main` workflow run [52756075457](https://github.com/richie-rich90454/KeepScreenOn/actions/runs/52756075457)
-and the tag-triggered v1.0.0 release run
-[52756155929](https://github.com/richie-rich90454/KeepScreenOn/actions/runs/52756155929)
-both passed. The latter installed the pinned toolchain, built and tested all
-four release targets plus the restore-test executable, packaged the assets,
-and published the
-[v1.0.0 release](https://github.com/richie-rich90454/KeepScreenOn/releases/tag/v1.0.0).
-Legacy Windows runtime and actual physical display/sleep/AC behavior remain untested; see
+The host did not provide a usable tray icon, so tray registration and the real
+context popup could not be exercised end to end. The unavailable-tray path and
+menu state logic were checked in isolated test builds. Legacy Windows runtime
+behavior, physical display/system sleep, physical AC transitions, and shutdown
+restoration on an older runtime remain unverified; see
 [COMPATIBILITY.md](COMPATIBILITY.md) and
 [DISTRIBUTION_BLOCKERS.md](DISTRIBUTION_BLOCKERS.md).

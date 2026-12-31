@@ -356,5 +356,36 @@ and 23,552 B Full x64. The v1.0.1 artifact hashes are:
 | KeepScreenOn-Full-x86.exe | 20,992 B | `2C1D9249852A16B54C8413480F5515BBBD908AD47932F6242C5317A972CCB549` |
 | KeepScreenOn-Full-x64.exe | 23,552 B | `2DF079604D8CAA88B364CBC3E3C12B82DC22CABE8554882B61EFB06882547F69` |
 
-The Windows CMake CI preset passed PE validation, Clang static analysis, the
-GUI/CLI smoke suite, and restore retry (4/4).
+For v1.0.1, the Windows CMake CI preset passed PE validation, Clang static
+analysis, the GUI/CLI smoke suite, and restore retry (4/4).
+
+## v1.0.2 full audit
+
+The v1.0.2 audit changed only Full tray behavior and test coverage. Lite x86 and
+x64 are byte-for-byte identical to v1.0.1. Full's menu now reports a remote
+request as active, offers **Turn Off**, and disables Mode and Duration while a
+different instance owns the request. If the tray API is unavailable, Full
+clears the checkbox and explains the failure. These code paths run on tray
+interaction; Lite's idle and active paths are unchanged.
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| KeepScreenOn-Lite-x86.exe | 5,632 B | `98D643E2A243BD6A54F825A5CA8E35FBCC5312BCAB3DB82888CC460AAF23363A` |
+| KeepScreenOn-Lite-x64.exe | 6,656 B | `299D74E13A269F629B6BEB4D393344FA2729489E5455013154756FA697B359E8` |
+| KeepScreenOn-Full-x86.exe | 20,992 B | `26FDEB5E9036BDE40F56749A943E141D38FFA8F5AF8FB417E19142FD7A1D3B48` |
+| KeepScreenOn-Full-x64.exe | 23,552 B | `97815FF4589F501E7362F17CFF98466C7F340D3C6C7992BE2F72D4E1D2C69E74` |
+
+`ctest --preset windows-ci --parallel 1` passed 6/6 tests in 93.16 seconds:
+PE validation, Clang static analysis, Windows GUI/CLI smoke, restore retry,
+tray unavailable, and remote tray menu state. The smoke test exercised Lite,
+Full, x86, and x64 together, checking that each owner updates all four windows
+and that another window can toggle the request off. The legacy ABI checks passed
+for x86 and x64, and portable ZIP round trips preserved all four executable
+hashes.
+
+The host did not provide a usable tray icon, so icon registration and the real
+context popup could not be exercised end to end. The tray failure branch was
+tested with an isolated test build; menu labels and configuration availability
+were checked for Off, local-owner, and remote-owner states. Physical display or
+sleep behavior, physical AC transitions, and legacy Windows runtime behavior
+remain unverified.

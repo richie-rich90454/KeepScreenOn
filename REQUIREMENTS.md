@@ -1,6 +1,6 @@
 # Requirements traceability
 
-This ledger is current after the v1.0.0 public release. Each row has one of
+This ledger began with the v1.0.0 public release and is audited through v1.0.2. Each row has one of
 the six states requested by the continuation directive. `VERIFIED` means the
 cited test or inspection ran; it does not extend beyond that evidence. The
 release passed hosted CI; remaining compatibility, hardware, and distribution
@@ -41,7 +41,7 @@ gates are listed separately and do not imply tests that were not run.
 | F12 | Release power request when target process exits | Shared `StopRequest` cleanup | PID and name target-expiry smoke checks | VERIFIED |
 | F13 | Support help, modes, activation, cancellation, timing, process targets, and status in one executable | Full CLI parser and dispatch before GUI setup | CLI help/status/activation/cancel/validation tests | VERIFIED |
 | F14 | Return useful CLI messages/codes without initializing the GUI | CLI output and early dispatch | Help/validation/status tests; CLI does not create main window | VERIFIED |
-| F15 | Provide optional tray state, toggle, mode/duration menu, and exit | Full-only shell notification icon and native menu | Enable/disable/shutdown path passed; every context-menu action not separately automated | IMPLEMENTED |
+| F15 | Provide optional tray state, toggle, mode/duration menu, and exit | Full-only shell notification icon and native menu | Enable/disable and unavailable paths pass; Off/local/remote menu labels and remote configuration lock are checked; actual popup actions remain untested because the host has no usable tray | IMPLEMENTED |
 | F16 | Handle older tray structure size without service or worker thread | Dynamic `Shell_NotifyIconA`; `NOTIFYICONDATAA_V1_SIZE` | PE and source inspection; older Shell runtime not tested | IMPLEMENTED |
 | F17 | Add no unnecessary persistent settings, startup behavior, or power-plan writes | No persistent configuration or power-plan API | Source/security review | VERIFIED |
 | C1 | Target x86 PE32 for Windows 95-era image requirements | i386 target, `/march=i386`, PE OS/subsystem 4.0 | `pe-validation.json`; disassembly compiler target flag | VERIFIED |
@@ -77,12 +77,12 @@ gates are listed separately and do not imply tests that were not run.
 | B5 | Validate PE architecture, imports, runtime, entry point, resources, sizes, hashes | `tests/Verify-Binaries.ps1` | All four binaries passed twice; reproducible hashes match | VERIFIED |
 | B6 | Preserve CRT-free operation | `/nodefaultlib`, custom compiler helpers only where needed | PE imports contain no CRT/CLR; all four verified | VERIFIED |
 | B7 | Keep Lite-only builds independent of the resource compiler | CMake finds `llvm-rc` only when Full targets are enabled | Lite target builds have no resource compile step; Full targets retain the icon | VERIFIED |
-| T1 | Test launch/window/toggle/resize/minimize/restore/close/reopen/multiple instances | `tests/Smoke.ps1` | All four targets; Lite/Lite, Full/Full, and mixed Lite/Full state broadcast, forwarded toggle, and late-join sync passed | VERIFIED |
+| T1 | Test launch/window/toggle/resize/minimize/restore/close/reopen/multiple instances | `tests/Smoke.ps1` | All four targets; Lite/Lite, Full/Full, mixed Lite/Full, and four-way x86/x64 state broadcast, forwarded toggle, and late-join sync passed | VERIFIED |
 | T2 | Test actual display sleep, system sleep, explicit sleep, and shutdown restoration | Suitable Windows hardware and real power transitions | No physical power or shutdown restoration test is available here | IN PROGRESS |
 | T3 | Test physical AC-source transitions | Battery-capable hardware or suitable VM | Host current-source activation passed; transition not tested | BLOCKED BY EXTERNAL CONSTRAINT |
 | T4 | Test Full presets, custom duration, expiration, CLI args, exit codes | Smoke suite and source checks | Custom 7-minute field and 1-minute CLI expiration; validation paths passed | VERIFIED |
 | T5 | Test PID/name binding, multiple matches, exit, and invalid IDs | Smoke suite | PID, multiple process names, missing name, and invalid PID passed | VERIFIED |
-| T6 | Test tray context menu actions and persistent settings | Native tray test | Enable/disable path tested; individual menu selections not automated; no persistence exists | IMPLEMENTED |
+| T6 | Test tray context menu actions and persistent settings | Native tray test and isolated menu-state check | Enable/disable and remote state logic passed; individual popup selections not automated because the host has no usable tray; no persistence exists | IMPLEMENTED |
 | T7 | Keep real runtime tests distinct from mocks | Real process/GUI smoke test | `VERIFICATION.md` identifies actual scope and limits | VERIFIED |
 | T8 | Test x86/x64 on available modern OS and legacy OS where possible | Windows 11 x64 host plus legacy test matrix | Four modern-host builds passed; legacy OS rows are externally blocked | IN PROGRESS |
 | T9 | Exercise CLI restore-retry recovery after repeated failures | Test-only Full build and `tests/RestoreRetry.ps1` | Three injected restore failures, a second cancellation during retry, eventual exit, and owner release passed; report in `build/restore-test/test-output/restore-retry-report.json` | VERIFIED |
@@ -105,7 +105,7 @@ gates are listed separately and do not imply tests that were not run.
 | W2 | Create Lite/Full manifests with valid URLs, versions, hashes, architecture, and portable behavior | Public v1.0.0 assets plus WinGet manifests | Release URLs and SHA-256 values exist; identifiers remain unconfirmed and no manifests are committed | BLOCKED BY EXTERNAL CONSTRAINT |
 | W3 | Validate manifests against current WinGet schema and test install/upgrade/uninstall | Requires working `winget` and real manifests | `winget.exe` alias launch failed before startup | BLOCKED BY EXTERNAL CONSTRAINT |
 | W4 | Submit manifests only with valid authorization and report approval state | External submission | No WinGet manifests have been submitted; the local WinGet alias failed before startup | BLOCKED BY EXTERNAL CONSTRAINT |
-| RLS1 | Use semantic version and maintain changelog/release notes/build provenance | `VERSION` 1.0.0, CMake, CI manifest, and release docs | Four reproducible hashes and local tool versions recorded | VERIFIED |
+| RLS1 | Use semantic version and maintain changelog/release notes/build provenance | `VERSION` 1.0.2, CMake, CI manifest, and release docs | Four reproducible hashes and local tool versions recorded in `VERIFICATION.md` | VERIFIED |
 | RLS2 | Package four executables and checksums with edition/compatibility/build notes and source archive | `tests/Package.ps1`; tag workflow creates all release assets | Local ZIP round trips passed; the public release contains all four editions/architectures, source, notes, manifest, PE report, and checksums | VERIFIED |
 | RLS3 | Preserve history and publish a tag only after hosted build and test checks pass | Git history, annotated tag, and tag-triggered workflow | Tag `v1.0.0` points to `3c2b0d8`; hosted build and test checks passed before publication | VERIFIED |
 | RLS4 | Publish a public release with four assets | Tag-triggered GitHub Actions release job | Public v1.0.0 release contains 14 assets, including all four executables and four portable ZIPs | VERIFIED |

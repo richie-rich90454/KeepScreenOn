@@ -152,6 +152,60 @@ function Test-GuiPair([string]$Name, [string]$FirstPath, [string]$SecondPath) {
     }
 }
 
+function Wait-GuiGroupStatus([IntPtr[]]$Windows, [string[]]$Expected, [string]$Stage) {
+    $deadline = [DateTime]::UtcNow.AddSeconds(5)
+    $stableSince = $null
+    do {
+        $actual = @($Windows | ForEach-Object {
+            $control = [KeepScreenOnNativeTest]::GetDlgItem($_, 2)
+            [KeepScreenOnNativeTest]::Text($control)
+        })
+        $matches = $true
+        for ($i = 0; $i -lt $Expected.Length; $i++) {
+            if ($actual[$i] -ne $Expected[$i]) { $matches = $false; break }
+        }
+        if ($matches) {
+            if ($null -eq $stableSince) { $stableSince = [DateTime]::UtcNow }
+            elseif (([DateTime]::UtcNow - $stableSince).TotalMilliseconds -ge 200) { return }
+        } else { $stableSince = $null }
+        Start-Sleep -Milliseconds 30
+    } while ([DateTime]::UtcNow -lt $deadline)
+    throw "$Stage failed. Expected=[$($Expected -join '; ')]; actual=[$($actual -join '; ')]"
+}
+
+function Test-GuiGroup([string]$Name, [string[]]$Paths) {
+    $instances = [System.Collections.Generic.List[object]]::new()
+    try {
+        foreach ($path in $Paths) { $instances.Add((Start-Gui $path)) }
+        $windows = @($instances | ForEach-Object { [IntPtr]$_.MainWindowHandle })
+        $off = @('Status: Off') * $windows.Count
+        Wait-GuiGroupStatus $windows $off "$Name initial Off state"
+
+        for ($owner = 0; $owner -lt $windows.Count; $owner++) {
+            $remote = ($owner + 1) % $windows.Count
+            $active = @('Status: On (another instance)') * $windows.Count
+            $active[$owner] = if ($Paths[$owner] -like '*Full*') { 'Status: Display and system awake' } else { 'Status: On' }
+            Click-Action $windows[$owner]
+            Wait-GuiGroupStatus $windows $active "$Name owner $owner activation"
+            Click-Action $windows[$remote]
+            Wait-GuiGroupStatus $windows $off "$Name forwarded toggle from instance $remote"
+        }
+        $passed.Add("$Name four-way shared status and forwarded toggles")
+    } finally {
+        foreach ($instance in $instances) {
+            if (-not $instance.HasExited) {
+                $window = [IntPtr]$instance.MainWindowHandle
+                if ($window -ne [IntPtr]::Zero) {
+                    [KeepScreenOnNativeTest]::PostMessage($window, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+                }
+                if (-not $instance.WaitForExit(5000)) {
+                    Stop-Process -Id $instance.Id -Force -ErrorAction SilentlyContinue
+                }
+            }
+        }
+    }
+}
+
 $passed = [System.Collections.Generic.List[string]]::new()
 $liteX86 = Join-Path $buildRoot 'KeepScreenOn-Lite-x86.exe'
 $liteX64 = Join-Path $buildRoot 'KeepScreenOn-Lite-x64.exe'
@@ -312,8 +366,18 @@ foreach ($testCase in @(
         Post-Command $window 16
         Start-Sleep -Milliseconds 200
         Assert-True (-not $process.HasExited) 'Full exited while enabling the tray icon.'
+        $trayState = [KeepScreenOnNativeTest]::SendMessage($tray, 0x00F0, [IntPtr]::Zero, [IntPtr]::Zero).ToInt32()
+        $trayStatus = [KeepScreenOnNativeTest]::Text($statusControl)
+        if ($trayState -eq 0) {
+            Assert-True ($trayStatus.Contains('The system tray is unavailable.') -or $trayStatus.Contains('The system tray rejected the icon.')) 'Full unchecked the tray option without explaining the failure.'
+        } else {
+            Assert-True ($trayState -eq 1) 'Full tray checkbox entered an invalid state.'
+            Assert-True (-not $trayStatus.Contains('The system tray is unavailable.') -and -not $trayStatus.Contains('The system tray rejected the icon.')) 'Full reported tray failure while leaving the option checked.'
+        }
         [KeepScreenOnNativeTest]::SendMessage($tray, 0x00F1, [IntPtr]0, [IntPtr]::Zero) | Out-Null
         Post-Command $window 16
+        Start-Sleep -Milliseconds 100
+        Assert-True ([KeepScreenOnNativeTest]::SendMessage($tray, 0x00F0, [IntPtr]::Zero, [IntPtr]::Zero).ToInt32() -eq 0) 'Full did not clear the tray checkbox when disabling the icon.'
         $passed.Add('Full optional tray toggle and shutdown path')
     }
     [KeepScreenOnNativeTest]::SetWindowPos($window, [IntPtr]::Zero, 100, 100, 690, 480, 0x0014) | Out-Null
@@ -336,6 +400,7 @@ foreach ($testCase in @(
 Test-GuiPair 'Lite x86 + Lite x64' $liteX86 $liteX64
 Test-GuiPair 'Full x64 + Full x86' $fullX64 $fullX86
 Test-GuiPair 'Lite x64 + Full x86' $liteX64 $fullX86
+Test-GuiGroup 'Lite/Full x86/x64' @($liteX86, $liteX64, $fullX86, $fullX64)
 
 $timedOut = Start-Process -FilePath $fullX64 -ArgumentList @('--on', '--minutes', '1') -RedirectStandardOutput (Join-Path $tempRoot 'timer.out') -PassThru
 Assert-True ($timedOut.WaitForExit($TimedWaitSeconds * 1000)) 'One-minute CLI request did not expire.'

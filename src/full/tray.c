@@ -13,10 +13,34 @@ static void UpdateTrayIcon(void) {
     else if (pShellNotifyIconA(NIM_ADD, &data)) g_tray_added = TRUE;
 }
 
+static BOOL TrayRequestActive(void) {
+    return g_request_active || g_remote_request_active;
+}
+
+static BOOL TrayConfigurationEnabled(void) {
+    return g_request_active || !g_remote_request_active;
+}
+
+static const char *TrayToggleLabel(void) {
+    return TrayRequestActive() ? "Turn Off" : "Turn On";
+}
+
+static void FormatTrayRequestState(char *buffer, DWORD capacity) {
+    if (g_request_active) {
+        FormatRemaining(buffer, capacity);
+        AppendText(buffer, capacity, " active");
+    } else {
+        CopyText(buffer, capacity, g_remote_request_active ? "On (another instance)" : "Off");
+    }
+}
+
 static void SetTrayVisible(BOOL visible) {
     NOTIFYICONDATAA data;
     if (pShellNotifyIconA == NULL || g_main_window == NULL) {
-        if (visible) SetStatus("The system tray is unavailable.");
+        if (visible) {
+            if (g_tray_checkbox != NULL) SendMessageA(g_tray_checkbox, BM_SETCHECK, BST_UNCHECKED, 0);
+            SetStatus("The system tray is unavailable.");
+        }
         return;
     }
     g_tray_visible = visible;
@@ -81,14 +105,13 @@ static void ShowTrayMenu(void) {
         if (duration_menu != NULL) DestroyMenu(duration_menu);
         return;
     }
-    FormatRemaining(remaining, sizeof(remaining));
-    AppendText(remaining, sizeof(remaining), " active");
-    AppendMenuA(menu, MF_STRING | MF_GRAYED, 0, g_request_active ? remaining : "Off");
+    FormatTrayRequestState(remaining, sizeof(remaining));
+    AppendMenuA(menu, MF_STRING | MF_GRAYED, 0, remaining);
     AppendMenuA(menu, MF_SEPARATOR, 0, NULL);
-    AppendMenuA(menu, MF_STRING, IDM_TOGGLE, g_request_active ? "Turn Off" : "Turn On");
+    AppendMenuA(menu, MF_STRING, IDM_TOGGLE, TrayToggleLabel());
     AppendMenuA(mode_menu, MF_STRING | (g_mode == MODE_DISPLAY_AND_SYSTEM ? MF_CHECKED : 0), IDM_MODE_DISPLAY, "Display and system");
     AppendMenuA(mode_menu, MF_STRING | (g_mode == MODE_SYSTEM_ONLY ? MF_CHECKED : 0), IDM_MODE_SYSTEM, "System only");
-    AppendMenuA(menu, MF_POPUP, (UINT_PTR)mode_menu, "Mode");
+    AppendMenuA(menu, MF_POPUP | (TrayConfigurationEnabled() ? 0 : MF_GRAYED), (UINT_PTR)mode_menu, "Mode");
     AppendMenuA(duration_menu, MF_STRING | (!g_has_deadline ? MF_CHECKED : 0), IDM_DURATION_INDEFINITE, "Indefinite");
     for (i = 0; i < 6; ++i) AppendMenuA(duration_menu, MF_STRING, IDM_DURATION_FIRST + i, FULL_DURATION_LABELS[i]);
     if (g_has_deadline) {
@@ -97,7 +120,7 @@ static void ShowTrayMenu(void) {
         AppendText(duration_item, sizeof(duration_item), remaining);
         AppendMenuA(duration_menu, MF_STRING | MF_GRAYED, 0, duration_item);
     }
-    AppendMenuA(menu, MF_POPUP, (UINT_PTR)duration_menu, "Duration");
+    AppendMenuA(menu, MF_POPUP | (TrayConfigurationEnabled() ? 0 : MF_GRAYED), (UINT_PTR)duration_menu, "Duration");
     AppendMenuA(menu, MF_SEPARATOR, 0, NULL);
     AppendMenuA(menu, MF_STRING, IDM_EXIT, "Exit");
     GetCursorPos(&point);

@@ -41,7 +41,7 @@ The short demonstration shows the Lite action switching between Off and On:
 
 ## Downloads
 
-Download the four standalone executables and portable ZIPs from the [KeepScreenOn v1.0.1 release](https://github.com/richie-rich90454/KeepScreenOn/releases/tag/v1.0.1). The release also includes source, build and PE reports, release notes, and SHA-256 checksums.
+Download the four standalone executables and portable ZIPs from the [KeepScreenOn v1.0.2 release](https://github.com/richie-rich90454/KeepScreenOn/releases/tag/v1.0.2). The release also includes source, build and PE reports, release notes, and SHA-256 checksums.
 
 Choose x64 for 64-bit Windows. Choose x86 for 32-bit Windows and older x86 systems. Windows 95 cannot run the x64 executable. The x86 images are built for PE subsystem 4.0 and i386 instructions, but Windows 95 runtime compatibility has not been verified.
 
@@ -63,7 +63,7 @@ Process-name binding takes one snapshot when activation starts. It monitors ever
 
 ## Use the GUI
 
-Open either executable and select **Turn On**. Select **Turn Off** or close the window to release the request. Lite shows a centered status and the credit line “KeepScreenOn by richie-rich90454 written in 2026.” Lite and Full GUI windows in the same Windows session share one active request: every open window updates its status, and selecting **Turn Off** in any window toggles the active request. Full lets you select the power mode, duration, optional target process, AC-only behavior, and tray icon before activation.
+Open either executable and select **Turn On**. Select **Turn Off** or close the window to release the request. Lite shows a centered status and the credit line “KeepScreenOn by richie-rich90454 written in 2026.” Lite and Full GUI windows in the same Windows session share one active request: every open window updates its status, and selecting **Turn Off** in any window toggles the active request. Full lets you select the power mode, duration, optional target process, AC-only behavior, and tray icon before activation. While another window owns a request, Full keeps Mode and Duration unavailable in both the main window and tray menu.
 
 Full duration choices are indefinite, 15 minutes, 30 minutes, 1 hour, 2 hours, 4 hours, 8 hours, or a custom number of minutes from 1 to 10,080. Expiration uses the monotonic `GetTickCount` clock and a message-aware wait; it does not poll periodically. System clock changes do not move the deadline.
 
@@ -127,7 +127,7 @@ Compilation and static PE inspection do not replace tests of real display sleep,
 
 ## Architecture
 
-The implementation is organized in `src/core`, `src/lite`, `src/full`, `src/ui`, and `src/app`. `KeepScreenOn.c` includes those modules in one translation unit so Clang can optimize across module boundaries. The release targets preserve the existing executable hashes and runtime behavior. Lite and Full share power-request and lifecycle code; Full-only controls, command-line parsing, process monitoring, power-source handling, and tray support are removed from Lite at compile time.
+The implementation is organized in `src/core`, `src/lite`, `src/full`, `src/ui`, and `src/app`. `KeepScreenOn.c` includes those modules in one translation unit so Clang can optimize across module boundaries. Lite remains byte-for-byte identical to v1.0.1. Full keeps the same image sizes and corrects tray state labels and disabled settings while another instance owns the request. Lite and Full share power-request and lifecycle code; Full-only controls, command-line parsing, process monitoring, power-source handling, and tray support are removed from Lite at compile time.
 
 Both editions are CRT-free. Their current static imports are KERNEL32.dll and USER32.dll. Full resolves `SetThreadExecutionState`, power status, Toolhelp process enumeration, and `Shell_NotifyIconA` dynamically where optional API availability matters. A session-local mutex elects one GUI request owner; native window messages forward toggles and share status without a polling timer or worker thread. Each x86 build targets PE32/i386, GUI subsystem 4.0; x64 targets PE32+/AMD64, GUI subsystem 5.2. The x86 executable’s image settings do not prove compatibility with Windows 95.
 
@@ -135,6 +135,8 @@ Both editions are CRT-free. Their current static imports are KERNEL32.dll and US
 
 `BASELINE.md` records the original implementation, Lite's ten-trial
 comparison, and v1.0.1's twenty-run interleaved memory comparison against v1.0.0.
+The v1.0.2 Lite images have the same hashes as v1.0.1, so these tray-only Full
+changes add no Lite runtime or memory cost.
 Measurements include private bytes, current and peak working sets, private
 working set, CPU, page faults, thread/handle counts, and GDI/USER objects. The
 strict historical Lite ceiling remains unverified where older observed ranges

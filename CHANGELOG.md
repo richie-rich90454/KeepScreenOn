@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.2] – 2026-12-31
+
+- Fixed Full tray state when another Lite or Full window owns the request: the menu now shows that the request is active, offers **Turn Off**, and disables Mode and Duration edits.
+- Kept the tray checkbox unchecked and reported the reason when the tray API is unavailable.
+- Added regression checks for missing tray support, remote tray state, and four simultaneous Lite/Full x86/x64 windows.
+- Audited all four images. Lite x86/x64 remain byte-for-byte identical to v1.0.1; Full keeps its 20,992 B / 23,552 B sizes and changes only for tray state handling.
+- Passed the six-test CMake CI suite, the x86/x64 legacy ABI checks, and portable ZIP round-trip validation.
+
 ## [1.0.1] – 2026-12-31
 
 - Vertically centered Lite's status and credit text with the existing native controls; a one-time startup repaint keeps the credit visible through Off/On and minimize/restore.

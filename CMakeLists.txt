@@ -200,7 +200,8 @@ if(KSO_BUILD_RESTORE_TEST)
     target_compile_definitions(KeepScreenOn-Full-x64-RestoreTest PRIVATE
         _WIN32_WINNT=0x0400 _WINVER=0x0400 _WIN32_IE=0x0400
         KEEPSCREENON_LITE=0 KEEPSCREENON_FULL=1
-        KEEPSCREENON_TRIM_WORKING_SET=0 KEEPSCREENON_TEST_RESTORE_FAILURES=1)
+        KEEPSCREENON_TRIM_WORKING_SET=0 KEEPSCREENON_TEST_RESTORE_FAILURES=1
+        KEEPSCREENON_TEST_NO_TRAY=1 KEEPSCREENON_TEST_TRAY_MENU_STATE=1)
     target_include_directories(KeepScreenOn-Full-x64-RestoreTest SYSTEM PRIVATE
         "${KSO_WINDOWS_SDK_INCLUDE}/um"
         "${KSO_WINDOWS_SDK_INCLUDE}/shared"
@@ -249,6 +250,12 @@ if(BUILD_TESTING)
         add_test(NAME restore-retry
             COMMAND "${KSO_POWERSHELL}" -NoProfile -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/RestoreRetry.ps1"
                 -BuildDirectory "${KSO_RESTORE_OUTPUT_DIRECTORY}")
+        add_test(NAME tray-unavailable
+            COMMAND "${KSO_POWERSHELL}" -NoProfile -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/TrayUnavailable.ps1"
+                -Executable "${KSO_RESTORE_OUTPUT_DIRECTORY}/KeepScreenOn-Full-x64.exe")
+        add_test(NAME tray-menu-remote-state
+            COMMAND "${KSO_POWERSHELL}" -NoProfile -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/TrayMenu.ps1"
+                -Executable "${KSO_RESTORE_OUTPUT_DIRECTORY}/KeepScreenOn-Full-x64.exe")
     endif()
 endif()
 

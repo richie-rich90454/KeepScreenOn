@@ -76,6 +76,7 @@ static void ResolveOptionalAPIs(void) {
 
 #if KEEPSCREENON_FULL
 static void ResolveTrayAPI(void) {
+#if !KEEPSCREENON_TEST_NO_TRAY
     HMODULE shell32 = LoadLibraryA("shell32.dll");
     FARPROC address = NULL;
     if (ResolveFunction(shell32, "Shell_NotifyIconA", &address)) {
@@ -84,6 +85,7 @@ static void ResolveTrayAPI(void) {
         pShellNotifyIconA = convert.typed;
     }
     g_taskbar_created_message = RegisterWindowMessageA("TaskbarCreated");
+#endif
 }
 #endif
 
